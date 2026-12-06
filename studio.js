@@ -31,7 +31,7 @@ const ICO = {
 let uid = 1;
 const newFx = () => { const v = JSON.parse(JSON.stringify(VOX_DEFAULT)); v.on = true; return v; };
 const mkTrack = (name, color, over = {}) => Object.assign({ id: uid++, name, color, buffer: null, offset: 0, fader: 0.74, pan: 0.5, mute: false, solo: false, arm: false, fx: newFx(), fxPreset: 'Off', peaks: null, src: '' }, over);
-const P = { name: 'GRAND RONDE GOLD', bpm: 92, key: 'F♯m', tracks: [], master: 0.66, click: false, loop: false, demo: false };
+const P = { name: 'GRAND RONDE GOLD', bpm: 92, key: 'F♯m', tracks: [], master: 0.66, click: false, loop: false, demo: false, gen: 0 };
 function emptyProject(name) {
   P.name = name; P.tracks = [mkTrack('Drums', COLORS[0]), mkTrack('Bass', COLORS[1]), mkTrack('Melody', COLORS[2]), mkTrack('Vocals', COLORS[3])];
 }
@@ -291,6 +291,7 @@ function computePeaks(buf, cols = 2000) {
 
 /* ---------------- demo beat (synthesised, original) ---------------- */
 async function buildDemo() {
+  const gen = P.gen;                          // a project loaded meanwhile (e.g. from the beat builder) wins
   const sr = SR_DEFAULT, bpm = 92, b = 60 / bpm, bars = 8, len = Math.floor(bars * 4 * b * sr);
   const noise = (c, dur) => { const n = c.createBuffer(1, Math.ceil(dur * sr), sr), d = n.getChannelData(0); let x = 12345; for (let i = 0; i < d.length; i++) { x = (x * 1103515245 + 12345) & 0x7fffffff; d[i] = x / 0x3fffffff - 1; } return n; };
   const norm = (buf, pk) => { let m = 0; for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) m = Math.max(m, Math.abs(v)); if (m) for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= pk / m; } return buf; };
@@ -324,6 +325,7 @@ async function buildDemo() {
     return norm(await c.startRendering(), 0.7);
   };
   const [D, B, M] = await Promise.all([drums(), bass(), melody()]);
+  if (P.gen !== gen || P.demo) return;
   const T = P.tracks;
   setTrackAudio(T[0], D, 0, 'Demo · drums (synth)'); setTrackAudio(T[1], B, 0, 'Demo · 808 (synth)'); setTrackAudio(T[2], M, 0, 'Demo · keys (synth)');
   T[0].fader = 0.72; T[1].fader = 0.7; T[2].fader = 0.64; T[2].pan = 0.58;
@@ -726,7 +728,7 @@ window.Studio = {
   html: () => studioHTML(),
   async mount(sub) {
     E.mounted = true;
-    if (sub === 'new') { if (E.playing) pause(); P.tracks.forEach(t => { if (t.n) try { t.n.mute.disconnect(); } catch (e) {} }); emptyProject('UNTITLED PROJECT'); E.mastered = null; E.masterRes = null; E.mode = 'mix'; E.pos = 0; P.demo = true; if (E.ctx) P.tracks.forEach(buildTrackNodes); history.replaceState(null, '', '#studio'); }
+    if (sub === 'new') { P.gen++; if (E.playing) pause(); P.tracks.forEach(t => { if (t.n) try { t.n.mute.disconnect(); } catch (e) {} }); emptyProject('UNTITLED PROJECT'); E.mastered = null; E.masterRes = null; E.mode = 'mix'; E.pos = 0; P.demo = true; if (E.ctx) P.tracks.forEach(buildTrackNodes); history.replaceState(null, '', '#studio'); }
     if (!P.demo && !demoP) { demoP = buildDemo().then(() => { if (E.ctx) P.tracks.forEach(t => rebuildFx(t)); render(); }).catch(err => console.warn('demo', err)); }
     render();
     if (sub === 'record') { P.tracks.forEach(x => x.arm = false); const v = P.tracks.find(x => /vocal/i.test(x.name)) || P.tracks[P.tracks.length - 1]; v.arm = true; render(); banner('🎙️ ' + v.name + ' is armed — tap ● to record (your iPad will ask for the mic).'); history.replaceState(null, '', '#studio'); }
@@ -736,6 +738,28 @@ window.Studio = {
   },
   unmount() { if (!E.mounted) return; E.mounted = false; if (E.rec) stopRecording(); pause(); cancelAnimationFrame(E.raf); const s = $('#sheet'); if (s && !s.hidden) closeSheet(); },
   closeSheet,
+  /** Phase 3a: replace the project with rendered tracks (used by the From-My-Sounds beat builder).
+      spec = { name, bpm, key, loop, tracks: [{ name, buffer: AudioBuffer, src, fader, pan, fx: {verb:{…}, eq:{…}} }] } */
+  async loadProject(spec) {
+    await ensureCtx();
+    if (E.rec) stopRecording(); if (E.playing) pause();
+    P.gen++;
+    P.tracks.forEach(t => { if (t.n) try { t.n.mute.disconnect(); } catch (e) {} });
+    P.name = String(spec.name || 'MY SOUNDS BEAT').slice(0, 40); P.bpm = clamp(Math.round(spec.bpm) || 92, 40, 240);
+    P.key = String(spec.key || P.key).replace('#', '♯'); P.loop = spec.loop !== false; P.demo = true;
+    P.tracks = (spec.tracks || []).map((s, i) => {
+      const t = mkTrack(String(s.name || 'Track ' + (i + 1)).slice(0, 24), s.color || COLORS[i % COLORS.length]);
+      if (s.fader != null) t.fader = clamp(s.fader, 0, 1); if (s.pan != null) t.pan = clamp(s.pan, 0, 1);
+      if (s.fx) { for (const k of Object.keys(s.fx)) if (t.fx[k] && typeof t.fx[k] === 'object') Object.assign(t.fx[k], s.fx[k]); t.fxPreset = 'Custom'; }
+      return t;
+    });
+    E.mastered = null; E.masterRes = null; E.mode = 'mix'; E.pos = 0;
+    P.tracks.forEach((t, i) => { const s = spec.tracks[i]; if (s.buffer) setTrackAudio(t, s.buffer, s.offset || 0, s.src || ''); buildTrackNodes(t); });
+    if (E.mounted) render();
+    return P;
+  },
+  ensureCtx,
+  ctx: () => E.ctx,
   _debug: { E, P, MS, loopRange, renderMix, smartMasterBuffer, setTrackAudio, ensureCtx, play, pause, exportMix, runMaster, position },
 };
 })();

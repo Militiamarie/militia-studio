@@ -1,4 +1,4 @@
-/* MILITIA STUDIO — Phase 1 visual prototype (UI + navigation only; no real audio/AI yet) */
+/* MILITIA STUDIO — app shell + screens. Studio = real audio engine (studio.js); My Sounds + From-My-Sounds builder = vault.js; feed/IM/describe-a-song are still mockups */
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -96,10 +96,10 @@ const RELEASES = [['Grand Ronde Gold',7,0],['Healing Frequencies',3,3],['Crown M
 const TABS=[['home','Home','home'],['discover','Discover','discover'],['create','Create','plus'],['studio','Studio','studio'],['messages','IM','msg'],['profile','Profile','user']];
 function renderNav(){
   const cur=(location.hash.slice(1)||'home').split('/')[0];
-  const map={ai:'create',chat:'messages'}; const act=map[cur]||cur;
+  const map={ai:'create',sounds:'create',chat:'messages'}; const act=map[cur]||cur;
   const items=TABS.map(([id,l,i])=>`<a href="#${id}" class="tab ${id==='create'?'create':''} ${act===id?'on':''}" aria-label="${l}">${id==='create'?`<span class="plus">${ic(i)}</span>`:ic(i)}<span>${l}</span></a>`).join('');
   $('#tabbar').innerHTML=items;
-  $('#rail').innerHTML=`<div class="brand">${logo()}</div>${items}<div style="flex:1"></div><div class="notice">Phase 2 · Studio runs a real audio engine. AI, feed &amp; IM are still mockups.</div>`;
+  $('#rail').innerHTML=`<div class="brand">${logo()}</div>${items}<div style="flex:1"></div><div class="notice">Phase 3a · Real Studio engine + My Sounds vault &amp; beat builder (on-device). Describe-a-song AI, feed &amp; IM are still mockups.</div>`;
 }
 const logo=()=>`<div class="logo"><div class="mark">I AM</div><div class="t wm gt">MILITIA STUDIO<small>MELITIA MARIE PRODUCTIONS</small></div></div>`;
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
@@ -149,27 +149,31 @@ S.discover=()=>`
 </div>`;
 
 const TOOLS=[
-  ['New Project','Multitrack DAW','file','#studio/new',1],['AI Beat Generator','Beats from a vibe','beat','#ai/beat',1],['AI Song','Suno-style vocals','spark','#ai/song',1],
+  ['New Project','Multitrack DAW','file','#studio/new',1],['AI Beat Generator','From your sounds','beat','#ai/mine',1],['AI Song','Suno-style vocals','spark','#ai/song',1],
   ['Vocal Remover','Split stems','vox','',0],['Auto-Tune','Pitch & key','tune','',0],['Piano Roll','MIDI editor','piano','',0],
   ['Record','Voice & instrument','rec','#studio/record',0],['Import','Files & stems','import','#studio/import',0],['Melitia Master','Pro mastering','crown','#studio/master',1],
-  ['Collab','Invite artists','collab','',0],
+  ['Collab','Invite artists','collab','',0],['My Sounds','Your sample vault','music','#sounds',1],['Beat from My Sounds','AI from your uploads','beat','#ai/mine',1],
 ];
 S.create=()=>`
 <div class="wrap screen">
   <div class="hdr"><div><h1 class="wm gt">CREATE</h1><div class="mut" style="font-size:13px;margin-top:4px">What are we making today, Melitia?</div></div><button class="ibtn" data-toast="Templates coming soon">${ic('more')}</button></div>
-  <div class="tools">${TOOLS.map(([n,d,i,h,f])=>`<a class="tool card ${f?'feat':''}" ${h?`href="${h}"`:`data-toast="${n} — UI coming in Phase 2"`}>${n==='AI Song'?'<span class="badge new">AI</span>':n==='Melitia Master'?'<span class="badge new">PRO</span>':''}<span class="ic">${ic(i)}</span>${n}<small>${d}</small></a>`).join('')}</div>
+  <div class="tools">${TOOLS.map(([n,d,i,h,f])=>`<a class="tool card ${f?'feat':''}" ${h?`href="${h}"`:`data-toast="${n} — UI coming in Phase 2"`}>${n==='AI Song'?'<span class="badge">SOON</span>':n==='Melitia Master'?'<span class="badge new">PRO</span>':n==='Beat from My Sounds'||n==='AI Beat Generator'?'<span class="badge new">AI</span>':n==='My Sounds'?'<span class="badge new">NEW</span>':''}<span class="ic">${ic(i)}</span>${n}<small>${d}</small></a>`).join('')}</div>
   <div class="sec"><h2>Recent Projects</h2><a href="#studio">Open Studio</a></div>
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">${[['Grand Ronde Gold (v3)','4 tracks · 92 BPM · edited 2h ago',7],['Healing Frequencies','6 tracks · 80 BPM · yesterday',3],['818 Cypher ft. OVERLORDZ','8 tracks · 96 BPM · Dec 2',12]].map(([t,d,s])=>`<a href="#studio" class="recent card"><div style="width:58px;flex:none">${cover(s)}</div><div style="min-width:0"><b style="font-size:14px">${t}</b><div class="mut" style="font-size:12px;margin-top:3px">${d}</div></div></a>`).join('')}</div>
 </div>`;
 
 S.studio=()=>window.Studio.html();
 
-S.ai=(sub)=>{const beat=sub==='beat'||location.hash.startsWith('#ai/beat');return `
+S.sounds=()=>window.Vault.soundsHTML();
+const aiDescribe=sub=>sub==='song'||sub==='songbeat';
+S.ai=(sub)=>{ if(!aiDescribe(sub)) return window.Vault.aiMineHTML(); const beat=sub==='songbeat';return `
 <div class="wrap screen" style="max-width:820px">
-  <div class="hdr"><div class="row"><a href="#create" class="ibtn">${ic('back')}</a><h1 class="wm gt" style="font-size:20px">${beat?'AI BEAT GENERATOR':'AI SONG'}</h1></div><span class="badge">Concept</span></div>
-  <div class="chips" style="margin-bottom:14px"><a href="#ai/song" class="chip ${beat?'':'on'}">✦ Full Song</a><a href="#ai/beat" class="chip ${beat?'on':''}">▦ Beat Only</a><span class="chip" data-toast="Lyrics assistant in Phase 2">✎ Lyrics</span></div>
+  <div class="hdr"><div class="row"><a href="#create" class="ibtn">${ic('back')}</a><h1 class="wm gt" style="font-size:20px">AI GENERATE</h1></div><span class="badge">Coming soon</span></div>
+  ${window.Vault.aiTabs('song')}
+  <div class="notice blk soon" style="margin:0 0 14px">✦ <b>Coming soon — connect a music AI.</b> Describe-a-song needs a text-to-music service (your API key + a small server). Until then this tab is a concept preview. To make a real beat now, use <a href="#ai/mine" class="gt" style="font-weight:700">From My Sounds</a>.</div>
+  <div class="chips" style="margin-bottom:14px"><a href="#ai/song" class="chip ${beat?'':'on'}">✦ Full Song</a><a href="#ai/songbeat" class="chip ${beat?'on':''}">▦ Beat Only</a><span class="chip" data-toast="Lyrics assistant in Phase 2">✎ Lyrics</span></div>
   <div class="card prompt"><textarea id="prompt" placeholder="Describe your song…">${beat?'Dark West Coast beat, 92 BPM, deep 808s, lowrider bounce, gold-chain bells, room for a hook':'A Chicana rap anthem about rising from the 818, gold on black, healing but hard, catchy hook in English & Spanish'}</textarea>
-    <div class="row" style="justify-content:space-between;color:var(--mut);font-size:12px"><span>✦ Powered by AI — concept preview</span><span>0:30 – 3:00</span></div></div>
+    <div class="row" style="justify-content:space-between;color:var(--mut);font-size:12px"><span>✦ Coming soon — connect a music AI</span><span>0:30 – 3:00</span></div></div>
   <div class="sec"><h2>Genre</h2></div>
   <div class="chips" data-multi>${['West Coast Hip-Hop','Drill','Chicano Soul','Trap','R&B','Cumbia Trap','Boom Bap','Lo-Fi'].map((g,k)=>`<button class="chip ${k<2?'on':''}">${g}</button>`).join('')}</div>
   <div class="sec"><h2>Mood</h2></div>
@@ -180,7 +184,7 @@ S.ai=(sub)=>{const beat=sub==='beat'||location.hash.startsWith('#ai/beat');retur
   </div>
   <button class="btn gold gen" data-gen="${beat?'beat':'song'}">${ic('spark').replace('<svg','<svg style="width:22px;height:22px;stroke:#0A0A0A;fill:none;stroke-width:2"')} GENERATE</button>
   <div id="genout" style="margin-top:16px"></div>
-  <div class="notice" style="margin-top:14px">✦ This is a concept preview. Generation is simulated — no AI model is connected yet. Real AI generation arrives when the API is wired in a later phase.</div>
+  <div class="notice blk" style="margin-top:14px">✦ Coming soon — connect a music AI. The animation above is a concept preview: generation is simulated and no music AI is connected yet. (Phase 3b hook: <code>window.MilitiaAI.textToMusic</code>.)</div>
 </div>`};
 function composerDial(){let t='';for(let i=0;i<48;i++){const a=i*7.5*Math.PI/180,r1=86,r2=i%4?80:74;t+=`<line x1="${95+r1*Math.cos(a)}" y1="${95+r1*Math.sin(a)}" x2="${95+r2*Math.cos(a)}" y2="${95+r2*Math.sin(a)}" stroke="${i<34?'#F4C430':'#333'}" stroke-width="2" stroke-linecap="round"/>`}
  return `<svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="66" fill="#121212" stroke="#2a2a2a"/><circle cx="95" cy="95" r="58" fill="none" stroke="url(#gold)" stroke-width="3" stroke-dasharray="250 400" transform="rotate(-90 95 95)" style="filter:drop-shadow(0 0 6px #F4C430)"/>${t}<text x="95" y="88" text-anchor="middle" font-family="Unbounded" font-weight="900" font-size="22" fill="url(#gold)">AI</text><text x="95" y="108" text-anchor="middle" font-size="9" letter-spacing="2" fill="#9A968C">COMPOSER</text></svg>`}
@@ -233,9 +237,12 @@ function route(){
   const [r,sub]=(location.hash.slice(1)||'home').split('/');
   const fn=S[r]||S.home;
   if(r!=='studio') window.Studio.unmount();
+  window.Vault.unmount();
   view.innerHTML=r==='studio'?'':fn(sub);
   view.scrollTop=0; renderNav();
   if(r==='studio') window.Studio.mount(sub); else window.Studio.unmount();
+  if(r==='sounds') window.Vault.mount('sounds');
+  if(r==='ai' && !aiDescribe(sub)) window.Vault.mount('ai');
   if(r==='ai' && location.hash.endsWith('/demo')){ const g=$('[data-gen]'); if(g) setTimeout(()=>generate(g),300); }
   bindKnobs(view);
 }
