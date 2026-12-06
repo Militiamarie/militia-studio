@@ -99,7 +99,7 @@ function renderNav(){
   const map={ai:'create',chat:'messages'}; const act=map[cur]||cur;
   const items=TABS.map(([id,l,i])=>`<a href="#${id}" class="tab ${id==='create'?'create':''} ${act===id?'on':''}" aria-label="${l}">${id==='create'?`<span class="plus">${ic(i)}</span>`:ic(i)}<span>${l}</span></a>`).join('');
   $('#tabbar').innerHTML=items;
-  $('#rail').innerHTML=`<div class="brand">${logo()}</div>${items}<div style="flex:1"></div><div class="notice">Phase 1 prototype — look &amp; feel + navigation. Audio &amp; AI not wired yet.</div>`;
+  $('#rail').innerHTML=`<div class="brand">${logo()}</div>${items}<div style="flex:1"></div><div class="notice">Phase 2 · Studio runs a real audio engine. AI, feed &amp; IM are still mockups.</div>`;
 }
 const logo=()=>`<div class="logo"><div class="mark">I AM</div><div class="t wm gt">MILITIA STUDIO<small>MELITIA MARIE PRODUCTIONS</small></div></div>`;
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
@@ -149,9 +149,9 @@ S.discover=()=>`
 </div>`;
 
 const TOOLS=[
-  ['New Project','Multitrack DAW','file','#studio',1],['AI Beat Generator','Beats from a vibe','beat','#ai/beat',1],['AI Song','Suno-style vocals','spark','#ai/song',1],
+  ['New Project','Multitrack DAW','file','#studio/new',1],['AI Beat Generator','Beats from a vibe','beat','#ai/beat',1],['AI Song','Suno-style vocals','spark','#ai/song',1],
   ['Vocal Remover','Split stems','vox','',0],['Auto-Tune','Pitch & key','tune','',0],['Piano Roll','MIDI editor','piano','',0],
-  ['Record','Voice & instrument','rec','#studio',0],['Import','Files & stems','import','',0],['Melitia Master','Pro mastering','crown','#studio/master',1],
+  ['Record','Voice & instrument','rec','#studio/record',0],['Import','Files & stems','import','#studio/import',0],['Melitia Master','Pro mastering','crown','#studio/master',1],
   ['Collab','Invite artists','collab','',0],
 ];
 S.create=()=>`
@@ -162,44 +162,7 @@ S.create=()=>`
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">${[['Grand Ronde Gold (v3)','4 tracks · 92 BPM · edited 2h ago',7],['Healing Frequencies','6 tracks · 80 BPM · yesterday',3],['818 Cypher ft. OVERLORDZ','8 tracks · 96 BPM · Dec 2',12]].map(([t,d,s])=>`<a href="#studio" class="recent card"><div style="width:58px;flex:none">${cover(s)}</div><div style="min-width:0"><b style="font-size:14px">${t}</b><div class="mut" style="font-size:12px;margin-top:3px">${d}</div></div></a>`).join('')}</div>
 </div>`;
 
-const TRACKS=[['Drums','#F4C430',[[0,.48],[.52,.46]],5],['Bass','#D4AF37',[[.08,.4],[.5,.42]],8],['Melody','#E8C77A',[[.0,.3],[.34,.62]],13],['Vocals','#FFE9A8',[[.16,.36],[.58,.38]],17]];
-const knob=(v,l)=>{const a=-135+v*270,rad=(a-90)*Math.PI/180,x=22+14*Math.cos(rad),y=22+14*Math.sin(rad),len=v*0.75*2*Math.PI*18;return `<div class="knob" data-knob="${v}"><svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" fill="none" stroke="#2a2a2a" stroke-width="3" stroke-dasharray="${.75*2*Math.PI*18} 999" transform="rotate(135 22 22)" stroke-linecap="round"/><circle class="kr" cx="22" cy="22" r="18" fill="none" stroke="url(#gold)" stroke-width="3" stroke-dasharray="${len} 999" transform="rotate(135 22 22)" stroke-linecap="round" style="filter:drop-shadow(0 0 3px #F4C430)"/><circle cx="22" cy="22" r="13" fill="#1a1a1a" stroke="#333"/><line class="kp" x1="22" y1="22" x2="${x}" y2="${y}" stroke="#F4C430" stroke-width="2.5" stroke-linecap="round"/></svg><div class="kl">${l}</div></div>`};
-const fader=(v)=>`<div class="fader" data-fader="${v}"><div class="tr"><i style="height:${v*100}%"></i></div><div class="cap" style="bottom:${v*100}%"></div></div>`;
-S.studio=()=>`
-<div class="wrap screen studio" style="max-width:1300px">
-  <div class="hdr" style="margin-bottom:2px"><div class="row"><a href="#create" class="ibtn">${ic('back')}</a><div><div class="wm gt" style="font-size:15px">GRAND RONDE GOLD</div><div class="mut" style="font-size:11px;margin-top:3px">Project · autosaved</div></div></div><button class="mmbtn" data-master>${ic('crown')} Melitia Master</button></div>
-  <div class="transport card">
-    <div class="tp"><button class="tbtn" data-stop aria-label="Stop"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button><button class="tbtn tplay" data-tplay aria-label="Play">${playIco}</button><button class="tbtn rec" data-rec aria-label="Record"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg></button></div>
-    <div class="lcd"><div><span>TIME</span><b id="clock">00:00.0</b></div><div><span>BAR</span><b id="bar">1.1</b></div><div><span>BPM</span><b>92</b></div><div><span>KEY</span><b>F♯m</b></div></div>
-    <div class="tp"><button class="chip on" data-toast="Metronome on">♩ Click</button><button class="chip" data-toast="Loop on">⟲ Loop</button></div>
-  </div>
-  <div class="arr">
-    <div class="tracks card" id="tracks">
-      <div class="ruler">${[1,2,3,4,5,6,7,8].map(n=>`<span>${n}</span>`).join('')}</div>
-      ${TRACKS.map(([n,c,clips,s],k)=>`<div class="lane"><div class="lh"><b><i style="color:${c}"></i>${n}</b><div class="ms"><button data-tg>M</button><button data-tg>S</button><button data-tg class="${k===3?'on':''}">R</button></div></div><div class="lt">${clips.map(([x,w],j)=>`<div class="clip" style="left:${x*100}%;width:${w*100}%;color:${c};background:linear-gradient(90deg,${c}22,${c}0d);box-shadow:inset 0 0 0 1px ${c}55"><span class="cl">${n.toUpperCase()} ${j+1}</span>${wave(Math.round(w*90),s+j,'trk')}</div>`).join('')}</div></div>`).join('')}
-      <div class="playhead" id="ph" style="left:118px"></div>
-    </div>
-    <div class="master card"><div class="lbl">MASTER</div><div class="meters"><div class="meter"><i id="mL" style="height:10%"></i></div><div class="meter"><i id="mR" style="height:10%"></i></div></div><div class="vslider" data-vs style="min-height:120px"><div class="fill" style="height:78%"></div><div class="cap" style="bottom:78%"></div></div><div class="lbl gt" style="font-family:ui-monospace,monospace">-0.8 dB</div></div>
-  </div>
-  <div class="mixer card"><div class="row" style="justify-content:space-between;margin-bottom:12px"><b style="font-size:14px">Mixer</b><span class="badge">VoxBox FX ready</span></div><div class="strips">${TRACKS.map(([n,c],k)=>`<div class="strip"><div class="nm" style="color:${c}">${n.toUpperCase()}</div><div class="row">${knob([.5,.4,.62,.55][k],'PAN')}${knob([.3,.6,.45,.7][k],'FX')}</div>${knob([.65,.5,.55,.72][k],'EQ')}<div class="mixrow">${fader([.72,.64,.58,.8][k])}<div class="meter" style="height:120px;width:6px"><i data-lm style="height:20%"></i></div></div><div class="db">${['-2.1','-4.0','-5.3','-1.2'][k]} dB</div></div>`).join('')}<div class="strip" style="border-color:#D4AF37;box-shadow:0 0 18px rgba(212,175,55,.15)"><div class="nm gt">MASTER</div><div class="row">${knob(.5,'WIDTH')}${knob(.4,'GLUE')}</div>${knob(.6,'DRIVE')}<div class="mixrow">${fader(.78)}<div class="meter" style="height:120px;width:6px"><i data-lm style="height:20%"></i></div></div><div class="db">-0.8 dB</div></div></div></div>
-  <p class="proto">STUDIO VISUAL PROTOTYPE · PLAYBACK IS ANIMATED ONLY — AUDIO ENGINE COMES IN PHASE 2</p>
-</div>`;
-
-const masterPanel=()=>`<div class="pan" role="dialog" aria-label="Melitia Master">
-  <div class="grab"></div>
-  <div class="row" style="justify-content:space-between;margin-bottom:14px"><div class="row">${'<span class="mmbtn" style="padding:8px">'+ic('crown')+'</span>'}<div><div class="wm gt" style="font-size:18px">MELITIA MASTER</div><div class="mut" style="font-size:12px">Mastering module · inside Militia Studio</div></div></div><button class="ibtn" data-close>${ic('x')}</button></div>
-  <div class="presets" style="margin-bottom:14px">${['Streaming Gold','Club Loud','Warm Vinyl','Vocal Forward','Healing Soft','Trap Punch'].map((p,k)=>`<button class="chip ${k?'':'on'}" data-preset>${p}</button>`).join('')}</div>
-  <div class="mm-grid">
-    <div class="card eq"><svg viewBox="0 0 400 150" preserveAspectRatio="none"><defs><linearGradient id="eqf" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4C430" stop-opacity=".45"/><stop offset="1" stop-color="#D4AF37" stop-opacity="0"/></linearGradient></defs>${[30,60,90,120].map(y=>`<line x1="0" x2="400" y1="${y}" y2="${y}" stroke="#222"/>`).join('')}${[50,100,150,200,250,300,350].map(x=>`<line y1="0" y2="150" x1="${x}" x2="${x}" stroke="#1d1d1d"/>`).join('')}<path id="spec" d="" fill="#D4AF3722"/><path d="M0 80 C 40 62, 70 60, 110 72 S 190 84, 240 76 S 330 52, 400 58 L400 150 L0 150Z" fill="url(#eqf)"/><path d="M0 80 C 40 62, 70 60, 110 72 S 190 84, 240 76 S 330 52, 400 58" fill="none" stroke="url(#gold)" stroke-width="2.5" style="filter:drop-shadow(0 0 5px #F4C430)"/>${[[48,64],[150,79],[260,72],[352,55]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" fill="#0A0A0A" stroke="#F4C430" stroke-width="2"/>`).join('')}<text x="6" y="144" fill="#777" font-size="10">20Hz</text><text x="360" y="144" fill="#777" font-size="10">20kHz</text></svg></div>
-    <div class="card" style="padding:14px;display:flex;gap:14px;align-items:flex-end;justify-content:center">
-      ${['IN L','IN R','GR','OUT L','OUT R'].map(l=>`<div style="text-align:center"><div class="meter" style="height:150px;width:12px;margin:0 auto"><i data-mm style="height:30%"></i></div><div class="mut" style="font-size:9px;margin-top:6px;letter-spacing:.1em">${l}</div></div>`).join('')}
-    </div>
-  </div>
-  <div class="card lufs" style="margin-top:14px"><div><b class="gt" id="lufs">-9.2</b><span>LUFS-I</span></div><div><b class="gt">-1.0</b><span>TRUE PEAK</span></div><div><b class="gt">7.4</b><span>LRA</span></div><div><b class="gt">98%</b><span>STEREO</span></div></div>
-  <div class="card knobrow" style="margin-top:14px">${[[.55,'TONE'],[.7,'LIMITER'],[.45,'CEILING'],[.6,'WIDTH'],[.35,'WARMTH']].map(([v,l])=>knob(v,l)).join('')}</div>
-  <div class="row" style="margin-top:16px;gap:10px"><button class="btn gold" style="flex:1" data-toast="Mastering preview is visual-only in Phase 1">${ic('crown').replace('<svg','<svg style="width:18px;height:18px;stroke:#0A0A0A;fill:none;stroke-width:2.2"')} Master My Track</button><button class="btn ghost" data-toast="A/B compare coming in Phase 2">A / B</button></div>
-  <div class="notice" style="margin-top:12px">✦ Concept UI. Melitia Master’s real engine already lives in the melitia-master app and plugs in here in a later phase.</div>
-</div>`;
+S.studio=()=>window.Studio.html();
 
 S.ai=(sub)=>{const beat=sub==='beat'||location.hash.startsWith('#ai/beat');return `
 <div class="wrap screen" style="max-width:820px">
@@ -266,12 +229,13 @@ S.profile=()=>`
 /* ---------- router ---------- */
 let anim=null;
 function route(){
-  stopTransport(); stopFeed();
+  stopFeed();
   const [r,sub]=(location.hash.slice(1)||'home').split('/');
   const fn=S[r]||S.home;
-  view.innerHTML=fn(sub);
+  if(r!=='studio') window.Studio.unmount();
+  view.innerHTML=r==='studio'?'':fn(sub);
   view.scrollTop=0; renderNav();
-  if(r==='studio'){ initStudio(); if(sub==='master') openMaster(); }
+  if(r==='studio') window.Studio.mount(sub); else window.Studio.unmount();
   if(r==='ai' && location.hash.endsWith('/demo')){ const g=$('[data-gen]'); if(g) setTimeout(()=>generate(g),300); }
   bindKnobs(view);
 }
@@ -279,20 +243,14 @@ window.addEventListener('hashchange',route);
 
 /* ---------- interactions ---------- */
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-toast],[data-like],[data-share],[data-play],[data-master],[data-close],[data-tplay],[data-stop],[data-rec],[data-tg],[data-preset],[data-gen],[data-send],.chips[data-multi] .chip,.sheet');
+  const t=e.target.closest('[data-toast],[data-like],[data-share],[data-play],[data-tg],[data-gen],[data-send],.chips[data-multi] .chip,.sheet');
   if(!t) return;
-  if(t.classList.contains('sheet')){ if(e.target===t) closeMaster(); return; }
+  if(t.classList.contains('sheet')){ if(e.target===t) window.Studio.closeSheet(); return; }
   if(t.dataset.toast!==undefined) toast(t.dataset.toast);
   if(t.hasAttribute('data-like')){t.classList.toggle('on'); if(t.classList.contains('on')) toast('Liked ♥');}
   if(t.dataset.share){ if(navigator.share) navigator.share({title:t.dataset.share,text:t.dataset.share+' — on Militia Studio',url:location.href}).catch(()=>{}); else toast('Share link copied'); }
   if(t.dataset.play!==undefined) toggleFeed(+t.dataset.play);
-  if(t.hasAttribute('data-master')) openMaster();
-  if(t.hasAttribute('data-close')) closeMaster();
-  if(t.hasAttribute('data-tplay')) togglePlay();
-  if(t.hasAttribute('data-stop')) { stopTransport(true); }
-  if(t.hasAttribute('data-rec')) { t.classList.toggle('on'); toast(t.classList.contains('on')?'Record armed (visual demo)':'Record off'); }
   if(t.hasAttribute('data-tg')) t.classList.toggle('on');
-  if(t.hasAttribute('data-preset')) { $$('[data-preset]').forEach(x=>x.classList.remove('on')); t.classList.add('on'); const l=$('#lufs'); if(l) l.textContent=(-14+Math.random()*6).toFixed(1); }
   if(t.closest('.chips[data-multi]')) t.classList.toggle('on');
   if(t.dataset.gen) generate(t);
   if(t.hasAttribute('data-send')) { const i=$('#msgin'); if(i&&i.value.trim()){ const b=document.createElement('div'); b.className='bub me'; b.textContent=i.value; $('.bubbles').appendChild(b); i.value=''; b.scrollIntoView({behavior:'smooth'}); } }
@@ -309,37 +267,11 @@ function toggleFeed(k){
 }
 function stopFeed(){ clearInterval(feedT); feedT=null; $$('.post.playing').forEach(p=>{p.classList.remove('playing'); $('.play',p).innerHTML=playIco; $$('.wave b',p).forEach(b=>b.classList.remove('p'));}); }
 
-/* studio transport */
-let playing=false,t0=0,elapsed=0,raf=0;
-function initStudio(){ elapsed=0; placeHead(0); }
-function placeHead(frac){ const tr=$('#tracks'), ph=$('#ph'); if(!tr||!ph) return; const lt=$('.lt',tr); const left=lt.offsetLeft, w=lt.offsetWidth; ph.style.left=(left+frac*w)+'px'; }
-function togglePlay(){ playing?pause():play(); }
-function play(){ playing=true; $('[data-tplay]').classList.add('on'); $('[data-tplay]').innerHTML=pauseIco; t0=performance.now()-elapsed; loop(); }
-function pause(){ playing=false; cancelAnimationFrame(raf); const b=$('[data-tplay]'); if(b){b.classList.remove('on'); b.innerHTML=playIco;} }
-function stopTransport(reset){ pause(); if(reset){ elapsed=0; placeHead(0); const c=$('#clock'); if(c) c.textContent='00:00.0'; const br=$('#bar'); if(br) br.textContent='1.1'; $$('.meter i').forEach(m=>m.style.height='10%'); } }
-const LEN=20900; // 8 bars @ 92bpm
-function loop(){
-  raf=requestAnimationFrame(loop);
-  elapsed=(performance.now()-t0)%LEN; const f=elapsed/LEN; placeHead(f);
-  const s=elapsed/1000; const c=$('#clock'); if(c) c.textContent=`${String(Math.floor(s/60)).padStart(2,'0')}:${(s%60).toFixed(1).padStart(4,'0')}`;
-  const beats=elapsed/(60000/92); const br=$('#bar'); if(br) br.textContent=`${Math.floor(beats/4)+1}.${Math.floor(beats%4)+1}`;
-  const pulse=Math.pow(1-((beats%1)),2);
-  $$('.meter i').forEach((m,i)=>{ m.style.height=(38+pulse*42+Math.random()*16-(i%3)*4)+'%'; });
-  // animate waveforms under playhead
-  $$('.clip').forEach(cl=>{ const lt=cl.parentElement, x=f*lt.offsetWidth, cx=cl.offsetLeft, cw=cl.offsetWidth; cl.style.filter=(x>=cx&&x<=cx+cw)?'brightness(1.35) drop-shadow(0 0 8px currentColor)':''; });
-}
-
-/* master sheet */
-let mmT=null;
-function openMaster(){ const s=$('#sheet'); s.innerHTML=masterPanel(); s.hidden=false; bindKnobs(s);
-  mmT=setInterval(()=>{ $$('[data-mm]').forEach((m,i)=>m.style.height=(i===2?15+Math.random()*20:55+Math.random()*35)+'%'); },110); }
-function closeMaster(){ const s=$('#sheet'); s.hidden=true; s.innerHTML=''; clearInterval(mmT); if(location.hash==='#studio/master') history.replaceState(null,'','#studio'); }
-
 /* draggable knobs & faders */
 function bindKnobs(root){
-  $$('.knob',root).forEach(k=>drag(k,(v)=>{ const len=v*.75*2*Math.PI*18; $('.kr',k).setAttribute('stroke-dasharray',`${len} 999`); const a=(-135+v*270-90)*Math.PI/180; const l=$('.kp',k); l.setAttribute('x2',22+14*Math.cos(a)); l.setAttribute('y2',22+14*Math.sin(a)); }, +k.dataset.knob));
-  $$('.fader',root).forEach(f=>drag(f,(v)=>{ $('.tr i',f).style.height=v*100+'%'; $('.cap',f).style.bottom=v*100+'%'; const db=f.closest('.strip')?.querySelector('.db'); if(db) db.textContent=(v<=0.01?'-∞':((v-.85)*24).toFixed(1))+' dB'; }, +f.dataset.fader, true));
-  $$('[data-vs]',root).forEach(f=>drag(f,(v)=>{ $('.fill',f).style.height=v*100+'%'; $('.cap',f).style.bottom=v*100+'%'; }, .78, true));
+  $$('.knob:not([data-sk])',root).forEach(k=>drag(k,(v)=>{ const len=v*.75*2*Math.PI*18; $('.kr',k).setAttribute('stroke-dasharray',`${len} 999`); const a=(-135+v*270-90)*Math.PI/180; const l=$('.kp',k); l.setAttribute('x2',22+14*Math.cos(a)); l.setAttribute('y2',22+14*Math.sin(a)); }, +k.dataset.knob));
+  $$('.fader:not([data-sk])',root).forEach(f=>drag(f,(v)=>{ $('.tr i',f).style.height=v*100+'%'; $('.cap',f).style.bottom=v*100+'%'; const db=f.closest('.strip')?.querySelector('.db'); if(db) db.textContent=(v<=0.01?'-∞':((v-.85)*24).toFixed(1))+' dB'; }, +f.dataset.fader, true));
+  $$('[data-vs]:not([data-sk])',root).forEach(f=>drag(f,(v)=>{ $('.fill',f).style.height=v*100+'%'; $('.cap',f).style.bottom=v*100+'%'; }, .78, true));
 }
 function drag(el,set,init,abs){
   let v=init,sy=0,sv=0;
@@ -368,7 +300,6 @@ function generate(btn){
 /* particles */
 (function(){const p=$('#particles');if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<22;i++){const d=document.createElement('i');d.style.left=Math.random()*100+'%';d.style.animationDuration=(14+Math.random()*18)+'s';d.style.animationDelay=(-Math.random()*30)+'s';d.style.transform=`scale(${.5+Math.random()})`;p.appendChild(d)}})();
 
-window.addEventListener('resize',()=>{ if(!playing) placeHead(elapsed/LEN); });
 route();
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
