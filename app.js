@@ -201,7 +201,7 @@ const masterPanel=()=>`<div class="pan" role="dialog" aria-label="Melitia Master
   <div class="notice" style="margin-top:12px">✦ Concept UI. Melitia Master’s real engine already lives in the melitia-master app and plugs in here in a later phase.</div>
 </div>`;
 
-S.ai=(sub)=>{const beat=sub==='beat';return `
+S.ai=(sub)=>{const beat=sub==='beat'||location.hash.startsWith('#ai/beat');return `
 <div class="wrap screen" style="max-width:820px">
   <div class="hdr"><div class="row"><a href="#create" class="ibtn">${ic('back')}</a><h1 class="wm gt" style="font-size:20px">${beat?'AI BEAT GENERATOR':'AI SONG'}</h1></div><span class="badge">Concept</span></div>
   <div class="chips" style="margin-bottom:14px"><a href="#ai/song" class="chip ${beat?'':'on'}">✦ Full Song</a><a href="#ai/beat" class="chip ${beat?'on':''}">▦ Beat Only</a><span class="chip" data-toast="Lyrics assistant in Phase 2">✎ Lyrics</span></div>
@@ -227,7 +227,7 @@ S.messages=(sub)=>{const t=THREADS.find(x=>x.id===sub);return `
   <div class="hdr"><h1 class="wm gt">IM</h1><button class="ibtn" data-toast="New message">${ic('plus')}</button></div>
   <div class="msgs">
     <div ${t?'class="hide-sm"':''}>
-      <a href="https://militiamarie.github.io/Iamapp/" target="_blank" rel="noopener" class="card imlink" style="margin-bottom:12px"><span class="mmbtn" style="padding:10px">${ic('link')}</span><div style="flex:1"><b class="gt wm" style="font-size:13px">I AM APP LINK</b><div class="mut" style="font-size:12px;margin-top:3px">Connected · releases &amp; NFTs sync to your I AM profile</div></div><span class="badge">Live</span></a>
+      <a href="https://melitiamarie.netlify.app/" target="_blank" rel="noopener" class="card imlink" style="margin-bottom:12px"><span class="mmbtn" style="padding:10px">${ic('link')}</span><div style="flex:1"><b class="gt wm" style="font-size:13px">I AM APP LINK</b><div class="mut" style="font-size:12px;margin-top:3px">Opens your I AM app · releases &amp; NFTs</div></div><span class="badge">Live</span></a>
       <label class="search" style="margin-bottom:8px">${ic('search')}<input placeholder="Search messages"></label>
       ${THREADS.map(x=>`<a href="#chat/${x.id}" class="thread ${t&&t.id===x.id?'on':''}">${avatar(x.i,x.s)}<div class="i"><b>${x.n}<small>${x.tm}</small></b><p>${x.m}</p></div>${x.u?`<span class="unread">${x.u}</span>`:''}</a>`).join('')}
     </div>
@@ -272,6 +272,7 @@ function route(){
   view.innerHTML=fn(sub);
   view.scrollTop=0; renderNav();
   if(r==='studio'){ initStudio(); if(sub==='master') openMaster(); }
+  if(r==='ai' && location.hash.endsWith('/demo')){ const g=$('[data-gen]'); if(g) setTimeout(()=>generate(g),300); }
   bindKnobs(view);
 }
 window.addEventListener('hashchange',route);
