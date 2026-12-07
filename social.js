@@ -105,7 +105,13 @@ function stopPlayer() { const s = PL.src, cb = PL.onState; PL.id = null; PL.src 
 
 /* ---------------- state ---------------- */
 const ST = { posts: new Map(), feedTab: 'all', stories: [], mounted: null, sub: null, polls: [], chat: null };
-function clearPolls() { ST.polls.forEach(clearInterval); ST.polls = []; }
+function clearPolls() { ST.polls.forEach(clearInterval); ST.polls = []; clearTimeout(ST.chatT); }
+// chat polling backs off (4 s -> 20 s) while nothing new arrives and pauses while the tab is hidden; any new message resets it
+function chatPoll(sub) {
+  clearTimeout(ST.chatT);
+  const tick = async () => { if (!ST.chat || ST.chat.user !== sub) return; if (!document.hidden) await loadChat(sub); if (ST.chat && ST.chat.user === sub) ST.chatT = setTimeout(tick, ST.chat.delay || 4000); };
+  ST.chatT = setTimeout(tick, 4000);
+}
 
 /* ---------------- auth ---------------- */
 function authForm(mode, why) {
@@ -380,13 +386,15 @@ async function loadChat(username, initial) {
   try {
     const r = await req('GET', `/api/dm/${encodeURIComponent(username)}?since=${ST.chat.since}`); if (!$('#bubbles') || ST.chat.user !== username) return;
     if (initial) { $('#chead').innerHTML = `<a href="#profile/${esc(r.user.username)}" class="row" style="gap:10px">${av(r.user, 'width:42px;height:42px;border-radius:50%')}<div><b>${esc(r.user.displayName)}</b><div class="mut" style="font-size:11px">@${esc(r.user.username)}</div></div></a>`; bub.innerHTML = r.msgs.length ? '' : `<div class="mut" style="font-size:13px;text-align:center">Say what’s up 👑</div>`; }
-    r.msgs.forEach(m => { if (ST.chat.seen.has(m.id)) return; ST.chat.seen.add(m.id); if (bub.querySelector('.mut')) bub.innerHTML = ''; const b = document.createElement('div'); b.className = 'bub' + (m.mine ? ' me' : ''); b.textContent = m.text; b.title = new Date(m.created).toLocaleString(); bub.appendChild(b); ST.chat.since = Math.max(ST.chat.since, m.created); });
+    let got = 0;
+    r.msgs.forEach(m => { if (ST.chat.seen.has(m.id)) return; got++; ST.chat.seen.add(m.id); if (bub.querySelector('.mut')) bub.innerHTML = ''; const b = document.createElement('div'); b.className = 'bub' + (m.mine ? ' me' : ''); b.textContent = m.text; b.title = new Date(m.created).toLocaleString(); bub.appendChild(b); ST.chat.since = Math.max(ST.chat.since, m.created); });
     if (r.msgs.length) bub.scrollTop = bub.scrollHeight;
+    ST.chat.delay = got ? 4000 : Math.min(20000, Math.round((ST.chat.delay || 4000) * 1.4));
   } catch (e) { if (initial) bub.innerHTML = `<div class="mut">${esc(e.message)}</div>`; }
 }
 async function sendDM() {
   const i = $('#dmin'); if (!i || !i.value.trim() || !ST.chat) return; const text = i.value; i.value = '';
-  try { await req('POST', `/api/dm/${encodeURIComponent(ST.chat.user)}`, { text }); await loadChat(ST.chat.user); loadThreads(); } catch (e) { toast(e.message); i.value = text; }
+  try { await req('POST', `/api/dm/${encodeURIComponent(ST.chat.user)}`, { text }); ST.chat.delay = 4000; await loadChat(ST.chat.user); loadThreads(); } catch (e) { toast(e.message); i.value = text; }
 }
 function newDM() {
   openSheet(`<div class="grab"></div><div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="wm gt" style="font-size:18px">NEW MESSAGE</div><button class="ibtn" data-x="close">${ic('x')}</button></div><label class="search">${ic('search')}<input id="dmq" placeholder="Search artists…" autocapitalize="none" autocomplete="off"></label><div id="dmres" style="margin-top:10px"></div>`);
@@ -396,7 +404,7 @@ function newDM() {
 async function pollUnread() {
   clearInterval(A.unreadT); if (!A.me) return;
   const f = async () => { if (!A.me || document.hidden) return; try { const { threads } = await req('GET', '/api/dm'); A.unread = threads.reduce((a, t) => a + t.unread, 0); document.body.classList.toggle('has-unread', A.unread > 0); } catch (e) {} };
-  f(); A.unreadT = setInterval(f, 30000);
+  f(); A.unreadT = setInterval(f, 90000);   // Vercel Blob Hobby is metered: keep background polling slow
 }
 
 /* ---------------- events ---------------- */
@@ -470,13 +478,13 @@ window.Social = {
   mount(r, sub) {
     clearPolls(); ST.mounted = r; ST.sub = sub || null; ST.chat = null;
     if (!A.online) return;
-    if (r === 'home') { loadStories(); loadFeed(); ST.polls.push(setInterval(() => { if (!document.hidden) loadStories(); }, 60000)); }
+    if (r === 'home') { loadStories(); loadFeed(); ST.polls.push(setInterval(() => { if (!document.hidden) loadStories(); }, 120000)); }
     if (r === 'discover') { loadArtists(''); loadDrops(); }
     if (r === 'create' && A.me) loadRecentProjects();
     if (r === 'profile') loadProfile(sub);
     if ((r === 'messages' || r === 'chat') && A.me) {
-      loadThreads(); ST.polls.push(setInterval(() => { if (!document.hidden) loadThreads(); }, 10000));
-      if (sub) { ST.chat = { user: sub, since: 0, seen: new Set() }; loadChat(sub, true); ST.polls.push(setInterval(() => { if (!document.hidden) loadChat(sub); }, 4000)); setTimeout(() => { const i = $('#dmin'); if (i && matchMedia('(min-width:780px)').matches) i.focus(); }, 50); }
+      loadThreads(); ST.polls.push(setInterval(() => { if (!document.hidden) loadThreads(); }, 30000));
+      if (sub) { ST.chat = { user: sub, since: 0, seen: new Set() }; loadChat(sub, true); chatPoll(sub); setTimeout(() => { const i = $('#dmin'); if (i && matchMedia('(min-width:780px)').matches) i.focus(); }, 50); }
     }
   },
   unmount() { clearPolls(); stopPlayer(); if (SV) closeStory(); ST.chat = null; },

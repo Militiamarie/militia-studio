@@ -4,6 +4,11 @@
   "private": true,
   "type": "module",
   "description": "Militia Studio — static PWA + Netlify Functions/Blobs backend",
-  "scripts": { "build": "node scripts/build.mjs" },
-  "dependencies": { "@netlify/blobs": "^10.0.0" }
+  "scripts": {
+    "build": "node scripts/build.mjs"
+  },
+  "dependencies": {
+    "@netlify/blobs": "^10.0.0",
+    "@vercel/blob": "^2.9.0"
+  }
 }
