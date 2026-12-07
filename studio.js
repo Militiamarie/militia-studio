@@ -25,6 +25,9 @@ const ICO = {
   crown: '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   dl: '<svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5M4 19h16"/></svg>',
+  save: '<svg viewBox="0 0 24 24"><path d="M7 18a5 5 0 0 1-.6-9.96A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9"/><path d="M12 12v8M9 15l3-3 3 3"/></svg>',
+  folder: '<svg viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg>',
+  post: '<svg viewBox="0 0 24 24"><path d="M4 12v7h16v-7M12 3v13M7 8l5-5 5 5"/></svg>',
 };
 
 /* ---------------- project state ---------------- */
@@ -41,7 +44,8 @@ emptyProject('GRAND RONDE GOLD');
 const E = { ctx: null, worklets: false, recWorklet: false, segs: [], pos: 0, playing: false, mode: 'mix', mastered: null, masterRes: null, masterSrcName: 'Full mix', clickNext: 0, raf: 0, timer: 0, rec: null, stream: null, mounted: false };
 const spb = () => 60 / P.bpm, barSec = () => 4 * spb();
 const anySolo = () => P.tracks.some(t => t.solo);
-const projEnd = () => Math.max(0, ...P.tracks.filter(t => t.buffer).map(t => t.offset + t.buffer.duration));
+const clipLen = t => Math.max(0.02, t.buffer.duration - (t.trimS || 0) - (t.trimE || 0));   // Phase 4: clips can be trimmed
+const projEnd = () => Math.max(0, ...P.tracks.filter(t => t.buffer).map(t => t.offset + clipLen(t)));
 const viewLen = () => { const b = barSec(); return Math.max(8 * b, Math.ceil(projEnd() / b - 1e-6) * b); };
 const loopRange = () => { const b = barSec(); return [0, Math.max(b, Math.ceil((projEnd() || 8 * b) / b - 1e-6) * b)]; };
 
@@ -157,10 +161,10 @@ function startSegment(pos, when) {
     if (pos < b.duration) { const s = c.createBufferSource(); s.buffer = b; s.connect(E.m.post); s.start(when, pos); srcs.push(s); }
   } else {
     P.tracks.forEach(t => {
-      if (!t.buffer || !t.n) return; const a = t.offset, b = t.offset + t.buffer.duration;
+      if (!t.buffer || !t.n) return; const len = clipLen(t), ts = t.trimS || 0, a = t.offset, b = t.offset + len;
       if (b <= pos || a >= end) return;
       const s = c.createBufferSource(); s.buffer = t.buffer; s.connect(t.n.in);
-      if (pos >= a) s.start(when, pos - a); else s.start(when + (a - pos), 0);
+      if (pos >= a) s.start(when, ts + (pos - a), b - pos); else s.start(when + (a - pos), ts, len);
       srcs.push(s);
     });
   }
@@ -279,7 +283,7 @@ function pickFile(t) {
   i.onchange = () => { const f = i.files && i.files[0]; i.remove(); ensureCtx().then(() => importInto(t, f)); };
   i.click();
 }
-function setTrackAudio(t, buf, offset, src) { t.buffer = buf; t.offset = Math.max(0, offset || 0); t.peaks = computePeaks(buf); t.src = src || ''; E.mastered = null; E.masterRes = null; if (E.mode === 'master') E.mode = 'mix'; }
+function setTrackAudio(t, buf, offset, src) { t.trimS = 0; t.trimE = 0; t.audioKey = null; t.buffer = buf; t.offset = Math.max(0, offset || 0); t.peaks = computePeaks(buf); t.src = src || ''; E.mastered = null; E.masterRes = null; if (E.mode === 'master') E.mode = 'mix'; }
 function computePeaks(buf, cols = 2000) {
   const n = buf.length, ch = [], out = new Float32Array(cols);
   for (let c = 0; c < buf.numberOfChannels; c++) ch.push(buf.getChannelData(c));
@@ -339,7 +343,7 @@ async function renderMix(onlyTrack) {
   const tracks = P.tracks.filter(t => t.buffer && (onlyTrack ? t === onlyTrack : !(t.mute || (anySolo() && !t.solo))));
   if (!tracks.length) throw new Error('No audible audio to render');
   let tail = 0.4; tracks.forEach(t => { if (fxNative(t.fx)) tail = Math.max(tail, voxTailSeconds(t.fx)); });
-  const end = Math.max(...tracks.map(t => t.offset + t.buffer.duration));
+  const end = Math.max(...tracks.map(t => t.offset + clipLen(t)));
   const len = Math.ceil((end + Math.min(tail, 8)) * sr);
   const off = new OAC(2, len, sr), mg = off.createGain(); mg.gain.value = onlyTrack ? 1 : faderGain(P.master); mg.connect(off.destination);
   for (const t of tracks) {
@@ -349,7 +353,7 @@ async function renderMix(onlyTrack) {
     if (fxNative(t.fx)) node = buildVoxGraph(off, node, nativeOnly(t.fx), null, false);
     const g = off.createGain(); g.gain.value = onlyTrack ? 1 : faderGain(t.fader);
     if (off.createStereoPanner) { const p = off.createStereoPanner(); p.pan.value = t.pan * 2 - 1; node.connect(p); p.connect(g); } else node.connect(g);
-    g.connect(mg); s.start(t.offset);
+    g.connect(mg); s.start(t.offset, t.trimS || 0, clipLen(t) + (buf !== t.buffer ? Math.min(tail, 6) : 0));
   }
   return await off.startRendering();
 }
@@ -367,6 +371,95 @@ async function exportMix() {
     E.lastExport = { bytes: blob.size, seconds: buf.duration };
     download(blob, fileBase() + '-mix.wav'); banner(''); toast('Mix exported · ' + buf.duration.toFixed(1) + ' s WAV ✦');
   } catch (e) { banner('Export failed: ' + e.message, true); }
+}
+
+/* ---------------- Phase 4: clip move + trim (pointer drag, snaps to 1/16 notes; hold Shift for free) ---------------- */
+function bindClips(root) {
+  $$('.clip.real', root).forEach(el => {
+    const lane = el.closest('.lane'), t = lane && trackById(lane.dataset.lane); if (!t) return;
+    el.addEventListener('pointerdown', e => {
+      if (e.button > 0 || !t.buffer) return; e.preventDefault(); e.stopPropagation();
+      const mode = (e.target.dataset && e.target.dataset.trim) || 'move', lt = el.parentElement, W = lt.getBoundingClientRect().width, L = viewLen(), x0 = e.clientX;
+      const o0 = t.offset, s0 = t.trimS || 0, e0 = t.trimE || 0, d = t.buffer.duration, grid = spb() / 4; let moved = false;
+      try { el.setPointerCapture(e.pointerId); } catch (x) {} el.classList.add('drag');
+      const mv = ev => {
+        const dt = (ev.clientX - x0) / W * L; if (Math.abs(ev.clientX - x0) > 3) moved = true; if (!moved) return;
+        const snap = v => ev.shiftKey ? v : Math.round(v / grid) * grid;
+        if (mode === 'move') t.offset = Math.max(0, snap(o0 + dt));
+        else if (mode === 'l') { let off = snap(o0 + dt); off = clamp(off, Math.max(0, o0 - s0), o0 + (d - s0 - e0) - 0.05); t.trimS = s0 + (off - o0); t.offset = off; }
+        else { const end0 = o0 + (d - s0 - e0); let end = snap(end0 + dt); end = clamp(end, o0 + 0.05, end0 + e0); t.trimE = e0 - (end - end0); }
+        el.style.left = t.offset / L * 100 + '%'; el.style.width = clipLen(t) / L * 100 + '%';
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', mv); el.removeEventListener('pointerup', up); el.removeEventListener('pointercancel', up); el.classList.remove('drag');
+        if (!moved) return;
+        E.mastered = null; E.masterRes = null; if (E.mode === 'master') E.mode = 'mix';
+        if (E.playing && !E.rec) seek(position()); render();
+        toast(mode === 'move' ? `${t.name} moved to bar ${(t.offset / barSec() + 1).toFixed(2)}` : `${t.name} trimmed · ${clipLen(t).toFixed(2)} s`);
+      };
+      el.addEventListener('pointermove', mv); el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+    });
+  });
+}
+
+/* ---------------- Phase 4: save / load projects to the account (Netlify Blobs via window.MSAPI) ---------------- */
+const rid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+function apiReady(why) {
+  const api = window.MSAPI;
+  if (!api || !api.online()) { banner('Saving projects and posting need the live app (Netlify backend) — this copy is offline.', true); return null; }
+  if (!api.user()) { api.requireLogin(why); return null; }
+  return api;
+}
+async function cloudSave(asNew) {
+  const api = apiReady('Log in to save Studio projects to your account'); if (!api) return;
+  if (!P.tracks.some(t => t.buffer)) { toast('Add some audio before saving'); return; }
+  if (/^UNTITLED|^GRAND RONDE GOLD$/.test(P.name) || asNew) { const n = prompt('Project name', P.name); if (n === null) return; if (n.trim()) P.name = n.trim().slice(0, 40).toUpperCase(); }
+  if (!P.cloudId || asNew) P.cloudId = rid();
+  try {
+    const tracks = [];
+    for (const t of P.tracks) {
+      if (t.buffer && !t.audioKey) { const blob = bufferToWavBlob(t.buffer); banner(`Uploading “${t.name}” audio (${(blob.size / 1048576).toFixed(1)} MB)…`); t.audioKey = await api.upload(blob, 'project', {}, f => banner(`Uploading “${t.name}” audio… ${Math.round(f * 100)}%`)); }
+      tracks.push({ name: t.name, color: t.color, audio: t.buffer ? t.audioKey : null, offset: t.offset, trimS: t.trimS || 0, trimE: t.trimE || 0, fader: t.fader, pan: t.pan, mute: t.mute, solo: t.solo, fx: t.fx, fxPreset: t.fxPreset, src: t.src });
+    }
+    banner('Saving project…');
+    await api.req('PUT', '/api/projects/' + P.cloudId, { name: P.name, bpm: P.bpm, key: P.key, master: P.master, loop: P.loop, click: P.click, tracks });
+    banner(''); E.savedAt = Date.now(); render(); toast('Saved “' + P.name + '” to your account ✦');
+  } catch (e) { banner('Save failed: ' + (e.message || e), true); }
+}
+async function cloudLoad(id) {
+  const api = apiReady('Log in to open your projects'); if (!api) return;
+  try {
+    closeSheet(); banner('Opening project…');
+    const { project: pj } = await api.req('GET', '/api/projects/' + id); const c = await ensureCtx();
+    const bufs = [];
+    for (let i = 0; i < pj.tracks.length; i++) { const t = pj.tracks[i]; if (!t.audio) { bufs.push(null); continue; } banner(`Downloading “${t.name}” (${i + 1}/${pj.tracks.length})…`); const ab = await api.fetchMedia(t.audio); bufs.push(await new Promise((res, rej) => { const p = c.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); })); }
+    if (E.rec) stopRecording(); if (E.playing) pause(); P.gen++;
+    P.tracks.forEach(t => { if (t.n) try { t.n.mute.disconnect(); } catch (e) {} });
+    P.name = pj.name; P.bpm = pj.bpm; P.key = pj.key || P.key; P.master = pj.master; P.loop = pj.loop; P.click = pj.click; P.demo = true; P.cloudId = pj.id;
+    P.tracks = pj.tracks.map((s, i) => { const t = mkTrack(s.name, s.color || COLORS[i % COLORS.length]); t.fader = s.fader; t.pan = s.pan; t.mute = s.mute; t.solo = s.solo; if (s.fx) { t.fx = newFx(); voxCopyInto(t.fx, s.fx); t.fx.on = s.fx.on !== false; } t.fxPreset = s.fxPreset || 'Off'; return t; });
+    P.tracks.forEach((t, i) => { const s = pj.tracks[i]; if (bufs[i]) { setTrackAudio(t, bufs[i], s.offset, s.src); t.trimS = s.trimS || 0; t.trimE = s.trimE || 0; t.audioKey = s.audio; } buildTrackNodes(t); });
+    if (E.m) E.m.fader.gain.value = faderGain(P.master);
+    E.mastered = null; E.masterRes = null; E.mode = 'mix'; E.pos = 0; banner(''); render(); toast('Opened “' + P.name + '” ✦');
+  } catch (e) { banner('Couldn’t open that project: ' + (e.message || e), true); }
+}
+async function projectsSheet() {
+  const api = apiReady('Log in to see your saved projects'); if (!api) return;
+  openSheet(`<div class="grab"></div><div class="row" style="justify-content:space-between;margin-bottom:12px"><div class="wm gt" style="font-size:18px">MY PROJECTS</div><button class="ibtn" data-s="close">${ICO.x}</button></div><div id="projList" class="mut" style="font-size:13px">Loading…</div>`);
+  try {
+    const { projects } = await api.req('GET', '/api/projects'); const el = $('#projList'); if (!el) return;
+    el.innerHTML = (projects.length ? projects.map(p => `<div class="projrow"><div style="min-width:0;flex:1"><b>${esc(p.name)}</b><div class="mut" style="font-size:11px">${p.tracks} tracks · ${p.bpm} BPM · saved ${new Date(p.updated).toLocaleString()}</div></div><button class="btn gold" style="padding:8px 14px;font-size:13px" data-s="pload" data-k="${esc(p.id)}">Open</button><button class="btn ghost" style="padding:8px 12px;font-size:13px" data-s="pdel" data-k="${esc(p.id)}">Delete</button></div>`).join('') : '<p>No saved projects yet — tap the cloud button in the Studio to save this one.</p>')
+      + `<div class="row" style="margin-top:14px;gap:10px;flex-wrap:wrap"><button class="btn gold" data-s="save">Save current</button><button class="btn ghost" data-s="saveas">Save as new</button><button class="btn ghost" data-s="newproj">New project</button></div>`;
+  } catch (e) { const el = $('#projList'); if (el) el.textContent = 'Couldn’t load projects: ' + e.message; }
+}
+async function postMix() {
+  const api = window.MSAPI; if (!api || !api.online()) { banner('Posting needs the live app (Netlify backend).', true); return; }
+  if (!api.user()) { api.requireLogin('Log in to post your track'); return; }
+  try {
+    banner('Rendering your mix for the feed…'); await new Promise(r => setTimeout(r, 30));
+    const buf = E.mode === 'master' && E.mastered ? E.mastered : await renderMix(); const blob = bufferToWavBlob(buf); banner('');
+    if (blob.size > 30 * 1048576) { banner('That mix is over 30 MB as WAV — trim it, or export and post an MP3/M4A from the feed instead.', true); return; }
+    window.Social.compose({ file: new File([blob], fileBase() + '.wav', { type: 'audio/wav' }), title: P.name, bpm: P.bpm, key: P.key, dur: buf.duration, fromStudio: true });
+  } catch (e) { banner('Couldn’t render the mix: ' + e.message, true); }
 }
 
 /* ---------------- Smart Master (melitia-master chain) ---------------- */
@@ -462,7 +555,7 @@ function studioHTML() {
   const masterB = E.mode === 'master' && E.mastered;
   return `<div class="wrap screen studio" style="max-width:1300px">
   <div class="hdr" style="margin-bottom:2px"><div class="row" style="min-width:0"><a href="#create" class="ibtn">${ICO.back}</a><div style="min-width:0"><div class="wm gt" style="font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(P.name)}</div><div class="mut" style="font-size:11px;margin-top:3px">${P.tracks.filter(t => t.buffer).length} of ${P.tracks.length} tracks loaded · ${E.ctx ? (E.worklets ? 'AudioWorklet engine' : 'Web Audio engine') : 'engine idle'}</div></div></div>
-    <div class="row"><button class="ibtn sbtn-ex" data-s="export" title="Export mix as WAV" aria-label="Export mix">${ICO.dl}</button><button class="mmbtn" data-s="master">${ICO.crown} Melitia Master</button></div></div>
+    <div class="row"><button class="ibtn" data-s="projects" title="My projects" aria-label="My projects">${ICO.folder}</button><button class="ibtn" data-s="save" title="Save project to your account" aria-label="Save project">${ICO.save}</button><button class="ibtn" data-s="post" title="Post this mix to the feed" aria-label="Post to feed">${ICO.post}</button><button class="ibtn sbtn-ex" data-s="export" title="Export mix as WAV" aria-label="Export mix">${ICO.dl}</button><button class="mmbtn" data-s="master">${ICO.crown} Melitia Master</button></div></div>
   <div id="engBanner" class="engbanner ${E.ctx && E.ctx.state === 'running' ? 'hide' : ''}"><span>✦ Tap to start the audio engine</span><button class="btn gold" data-s="start">Start Audio</button></div>
   <div id="msgBanner" class="engbanner msg hide"></div>
   <div class="transport card">
@@ -485,9 +578,9 @@ function studioHTML() {
 </div>`;
 }
 function laneHTML(t, L) {
-  const has = !!t.buffer, w = has ? t.buffer.duration / L * 100 : 0, x = has ? t.offset / L * 100 : 0;
+  const has = !!t.buffer, w = has ? clipLen(t) / L * 100 : 0, x = has ? t.offset / L * 100 : 0;
   return `<div class="lane" data-lane="${t.id}"><div class="lh" data-s="trackmenu" data-t="${t.id}"><b><i style="color:${t.color}"></i><span class="tn">${esc(t.name)}</span></b><div class="ms"><button data-s="mute" data-t="${t.id}" class="${t.mute ? 'on' : ''}" aria-label="Mute">M</button><button data-s="solo" data-t="${t.id}" class="${t.solo ? 'on' : ''}" aria-label="Solo">S</button><button data-s="arm" data-t="${t.id}" class="${t.arm ? 'on rarm' : ''}" aria-label="Record arm">R</button></div></div>
-  <div class="lt">${has ? `<div class="clip real" style="left:${x}%;width:${w}%;color:${t.color};background:linear-gradient(90deg,${t.color}22,${t.color}0d);box-shadow:inset 0 0 0 1px ${t.color}55"><span class="cl">${esc((t.src || t.name).toUpperCase().slice(0, 40))}</span><canvas data-wave="${t.id}"></canvas></div>` : `<button class="empty" data-s="import" data-t="${t.id}">${t.arm ? '● Armed — press record' : '＋ Tap to import audio · or drop a file · R to record'}</button>`}</div></div>`;
+  <div class="lt">${has ? `<div class="clip real" style="left:${x}%;width:${w}%;color:${t.color};background:linear-gradient(90deg,${t.color}22,${t.color}0d);box-shadow:inset 0 0 0 1px ${t.color}55"><span class="cl">${esc((t.src || t.name).toUpperCase().slice(0, 40))}</span><canvas data-wave="${t.id}"></canvas><i class="th l" data-trim="l" title="Drag to trim start"></i><i class="th r" data-trim="r" title="Drag to trim end"></i></div>` : `<button class="empty" data-s="import" data-t="${t.id}">${t.arm ? '● Armed — press record' : '＋ Tap to import audio · or drop a file · R to record'}</button>`}</div></div>`;
 }
 function stripHTML(t) {
   const vm = t.fx.verb.on ? t.fx.verb.mix / 60 : 0, tone = t.fx.eq.on ? clamp(t.fx.eq.presence / 12 + 0.5, 0, 1) : 0.5;
@@ -497,7 +590,7 @@ function stripHTML(t) {
 const panTxt = p => Math.abs(p - 0.5) < 0.01 ? 'C' : (p < 0.5 ? 'L' : 'R') + Math.round(Math.abs(p - 0.5) * 200);
 
 function afterRender() {
-  bindControls($('#view'));
+  bindControls($('#view')); bindClips($('#view'));
   drawWaves(); drawPlayhead(); updateEngineBanner(); setBanner();
 }
 function drawWaves() {
@@ -508,9 +601,9 @@ function drawWaves() {
     const g = cv.getContext('2d'), grad = g.createLinearGradient(0, 0, W, H);
     grad.addColorStop(0, '#D4AF37'); grad.addColorStop(0.5, '#F4C430'); grad.addColorStop(1, '#BF953F');
     g.fillStyle = grad; g.shadowColor = 'rgba(244,196,48,.55)'; g.shadowBlur = 4 * dpr;
-    const n = t.peaks.length, bw = Math.max(1, Math.round(1.5 * dpr)), gap = Math.max(1, Math.round(dpr));
+    const N = t.peaks.length, d = t.buffer.duration, p0 = Math.floor((t.trimS || 0) / d * N), p1 = Math.max(p0 + 1, Math.ceil((d - (t.trimE || 0)) / d * N)), n = p1 - p0, bw = Math.max(1, Math.round(1.5 * dpr)), gap = Math.max(1, Math.round(dpr));
     for (let x = 0; x < W; x += bw + gap) {
-      const a = Math.floor(x / W * n), b = Math.max(a + 1, Math.floor((x + bw + gap) / W * n)); let m = 0; for (let i = a; i < b && i < n; i++) m = Math.max(m, t.peaks[i]);
+      const a = Math.floor(x / W * n), b = Math.max(a + 1, Math.floor((x + bw + gap) / W * n)); let m = 0; for (let i = a; i < b && i < n; i++) m = Math.max(m, t.peaks[p0 + i]);
       const h = Math.max(1, m * H * 0.92); g.fillRect(x, (H - h) / 2, bw, h);
     }
   });
@@ -600,7 +693,7 @@ function syncTransportUI() {
 function openSheet(html) { const s = $('#sheet'), old = !s.hidden && $('.pan', s), st = old ? old.scrollTop : 0; s.innerHTML = `<div class="pan" role="dialog">${html}</div>`; s.hidden = false; const pn = $('.pan', s); if (old) { pn.style.animation = 'none'; pn.scrollTop = st; } bindControls(s); }
 function closeSheet() { const s = $('#sheet'); if (!s) return; s.hidden = true; s.innerHTML = ''; if (/^#studio\/master/.test(location.hash)) history.replaceState(null, '', '#studio'); }
 function trackMenu(t) {
-  openSheet(`<div class="grab"></div><div class="row" style="justify-content:space-between;margin-bottom:14px"><div><div class="wm gt" style="font-size:18px">${esc(t.name.toUpperCase())}</div><div class="mut" style="font-size:12px">${t.buffer ? esc(t.src) + ' · ' + t.buffer.duration.toFixed(1) + ' s · ' + t.buffer.numberOfChannels + ' ch' : 'Empty track'}</div></div><button class="ibtn" data-s="close">${ICO.x}</button></div>
+  openSheet(`<div class="grab"></div><div class="row" style="justify-content:space-between;margin-bottom:14px"><div><div class="wm gt" style="font-size:18px">${esc(t.name.toUpperCase())}</div><div class="mut" style="font-size:12px">${t.buffer ? esc(t.src) + ' · ' + clipLen(t).toFixed(1) + ' s' + ((t.trimS || t.trimE) ? ' (trimmed)' : '') + ' · ' + t.buffer.numberOfChannels + ' ch' : 'Empty track'}</div></div><button class="ibtn" data-s="close">${ICO.x}</button></div>
   <div class="menu">
     <button class="btn gold" data-s="import" data-t="${t.id}">Import audio file</button>
     <button class="btn ghost" data-s="armrec" data-t="${t.id}">● Record into this track</button>
@@ -698,6 +791,13 @@ document.addEventListener('click', async e => {
     case 'mmplay': if (E.playing) pause(); else await play(); masterSheet(); break;
     case 'mmdl': downloadMaster(); break;
     case 'export': await ensureCtx(); await exportMix(); break;
+    case 'save': closeSheet(); await cloudSave(false); break;
+    case 'saveas': closeSheet(); await cloudSave(true); break;
+    case 'projects': await projectsSheet(); break;
+    case 'pload': await cloudLoad(el.dataset.k); break;
+    case 'pdel': if (confirm('Delete this saved project?')) { try { await window.MSAPI.req('DELETE', '/api/projects/' + el.dataset.k); if (P.cloudId === el.dataset.k) P.cloudId = null; toast('Project deleted'); } catch (x) { toast(x.message); } await projectsSheet(); } break;
+    case 'post': await ensureCtx(); await postMix(); break;
+    case 'newproj': closeSheet(); P.cloudId = null; location.hash = '#studio/new'; break;
     case 'seek': { await ensureCtx(); const lt = $('#tracks .lt'), r = lt.getBoundingClientRect(); seek(clamp((e.clientX - r.left) / r.width, 0, 1) * viewLen()); break; }
   }
 });
@@ -728,7 +828,7 @@ window.Studio = {
   html: () => studioHTML(),
   async mount(sub) {
     E.mounted = true;
-    if (sub === 'new') { P.gen++; if (E.playing) pause(); P.tracks.forEach(t => { if (t.n) try { t.n.mute.disconnect(); } catch (e) {} }); emptyProject('UNTITLED PROJECT'); E.mastered = null; E.masterRes = null; E.mode = 'mix'; E.pos = 0; P.demo = true; if (E.ctx) P.tracks.forEach(buildTrackNodes); history.replaceState(null, '', '#studio'); }
+    if (sub === 'new') { P.gen++; P.cloudId = null; if (E.playing) pause(); P.tracks.forEach(t => { if (t.n) try { t.n.mute.disconnect(); } catch (e) {} }); emptyProject('UNTITLED PROJECT'); E.mastered = null; E.masterRes = null; E.mode = 'mix'; E.pos = 0; P.demo = true; if (E.ctx) P.tracks.forEach(buildTrackNodes); history.replaceState(null, '', '#studio'); }
     if (!P.demo && !demoP) { demoP = buildDemo().then(() => { if (E.ctx) P.tracks.forEach(t => rebuildFx(t)); render(); }).catch(err => console.warn('demo', err)); }
     render();
     if (sub === 'record') { P.tracks.forEach(x => x.arm = false); const v = P.tracks.find(x => /vocal/i.test(x.name)) || P.tracks[P.tracks.length - 1]; v.arm = true; render(); banner('🎙️ ' + v.name + ' is armed — tap ● to record (your iPad will ask for the mic).'); history.replaceState(null, '', '#studio'); }
@@ -760,6 +860,7 @@ window.Studio = {
   },
   ensureCtx,
   ctx: () => E.ctx,
-  _debug: { E, P, MS, loopRange, renderMix, smartMasterBuffer, setTrackAudio, ensureCtx, play, pause, exportMix, runMaster, position },
+  cloudSave, cloudLoad,
+  _debug: { clipLen, E, P, MS, loopRange, renderMix, smartMasterBuffer, setTrackAudio, ensureCtx, play, pause, exportMix, runMaster, position },
 };
 })();

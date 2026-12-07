@@ -1,4 +1,4 @@
-/* MILITIA STUDIO — app shell + screens. Studio = real audio engine (studio.js); My Sounds + From-My-Sounds builder = vault.js; feed/IM/describe-a-song are still mockups */
+/* MILITIA STUDIO — app shell + screens. Social (accounts/feed/stories/DMs) = social.js; Studio = real audio engine (studio.js); My Sounds + From-My-Sounds builder = vault.js; feed/IM/describe-a-song are still mockups */
 (() => {
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -67,31 +67,6 @@ const cover = (seed, title='', style) => `<div class="cover">${art(seed, style)}
 const avatar = (init, seed=0, size='') => `<div class="av" style="background:${['linear-gradient(135deg,#D4AF37,#F4C430,#BF953F)','linear-gradient(135deg,#3a2a08,#D4AF37)','linear-gradient(135deg,#F4C430,#7a5c12)','linear-gradient(135deg,#BF953F,#2a1f0a)','linear-gradient(135deg,#fff1b8,#BF953F)'][seed%5]};${size}">${init}</div>`;
 function wave(n, seed=1, cls=''){const r=rnd(seed);let s='';for(let i=0;i<n;i++){const v=.15+Math.abs(Math.sin(i*.33+seed))*.55+r()*.3;s+=`<b style="height:${Math.min(100,v*100)}%"></b>`}return `<div class="wave ${cls}">${s}</div>`}
 
-/* ---------- mock data ---------- */
-const ME = {name:'Melitia Marie', handle:'@iammelitia_marie444', init:'MM'};
-const POSTS = [
-  {t:'Grand Ronde Gold',a:'Melitia Marie',i:'MM',cap:'818 to the world. Recorded in Militia Studio 🏆 #IAM #ChicanaRap',snd:'Original sound · Melitia Marie',l:'24.8K',c:'1.2K',s:'3.4K',seed:7,st:0},
-  {t:'Valley Nights',a:'OVERLORDZ',i:'OZ',cap:'Collective cypher — drop your verse on this beat 👇',snd:'Valley Nights (Beat) · 92 BPM',l:'18.1K',c:'964',s:'2.1K',seed:12,st:1},
-  {t:'Healing Frequencies',a:'Melitia Marie',i:'MM',cap:'Music is how I process & heal. This one is for every caregiver. 🤍',snd:'Healing Frequencies · Melitia Marie',l:'41.3K',c:'3.8K',s:'9.7K',seed:3,st:3},
-  {t:'Burbank Boulevard',a:'Kaila B',i:'KB',cap:'Mastered with Melitia Master in 30 seconds?? 🔥',snd:'Burbank Boulevard · Kaila B',l:'9.4K',c:'402',s:'811',seed:21,st:2},
-  {t:'Crown Season',a:'TLB',i:'TL',cap:'Gold on black. Always. #MilitiaStudio',snd:'Crown Season · TLB ft. Melitia Marie',l:'12.6K',c:'733',s:'1.5K',seed:9,st:4},
-  {t:'Lowrider Love',a:'Corlee DTM',i:'CD',cap:'AI Beat Generator → my vocals → posted. Easy.',snd:'Lowrider Love · Corlee DTM',l:'6.2K',c:'288',s:'510',seed:30,st:2},
-];
-const STORIES = [['Your Story','MM',0],['OVERLORDZ','OZ',1],['Kaila B','KB',2],['TLB','TL',3],['Corlee','CD',4],['I AM','IA',0],['Missy','MS',2],['Melody','ME',1],['818 Cypher','81',3]];
-const SOUNDS = [
-  ['Gold Teeth Drill','Melitia Marie','140 BPM',4,3],['Valley Lowrider','OVERLORDZ','88 BPM',11,1],['Sacred Smoke','I AM Beats','72 BPM',15,0],['Cyber Barrio','Kaila B','128 BPM',19,2],
-  ['Umpqua Rain','Melitia Marie','80 BPM',23,3],['Night Shift','TLB','96 BPM',27,4],['818 Anthem','Corlee DTM','100 BPM',31,1],['Crown Me','Melitia Marie','94 BPM',35,4],
-];
-const CHART = [['Healing Frequencies','Melitia Marie',3],['Grand Ronde Gold','Melitia Marie',7],['Valley Nights','OVERLORDZ',12],['Crown Season','TLB ft. Melitia Marie',9],['Burbank Boulevard','Kaila B',21]];
-const THREADS = [
-  {id:'overlordz',n:'OVERLORDZ Collective',i:'OZ',m:'Kaila: that hook is crazy 🔥 send stems',tm:'2m',u:3,s:1},
-  {id:'kaila',n:'Kaila B',i:'KB',m:'Collab invite: "Burbank Boulevard (Remix)"',tm:'14m',u:1,s:2},
-  {id:'tlb',n:'TLB',i:'TL',m:'Shared a track with you',tm:'1h',u:0,s:3},
-  {id:'corlee',n:'Corlee DTM',i:'CD',m:'Mastered version sounds 💯',tm:'3h',u:0,s:4},
-  {id:'iam',n:'I AM Team',i:'IA',m:'Your release is live on the I AM app ✨',tm:'Yesterday',u:0,s:0},
-];
-const RELEASES = [['Grand Ronde Gold',7,0],['Healing Frequencies',3,3],['Crown Me',35,4],['Gold Teeth Drill',4,3],['Umpqua Rain',23,3],['Valley Queen',40,1],['Sacred Smoke',15,0],['818 Forever',44,2],['Elemental Love',48,4]];
-
 /* ---------- nav ---------- */
 const TABS=[['home','Home','home'],['discover','Discover','discover'],['create','Create','plus'],['studio','Studio','studio'],['messages','IM','msg'],['profile','Profile','user']];
 function renderNav(){
@@ -99,54 +74,16 @@ function renderNav(){
   const map={ai:'create',sounds:'create',chat:'messages'}; const act=map[cur]||cur;
   const items=TABS.map(([id,l,i])=>`<a href="#${id}" class="tab ${id==='create'?'create':''} ${act===id?'on':''}" aria-label="${l}">${id==='create'?`<span class="plus">${ic(i)}</span>`:ic(i)}<span>${l}</span></a>`).join('');
   $('#tabbar').innerHTML=items;
-  $('#rail').innerHTML=`<div class="brand">${logo()}</div>${items}<div style="flex:1"></div><div class="notice">Phase 3a · Real Studio engine + My Sounds vault &amp; beat builder (on-device). Describe-a-song AI, feed &amp; IM are still mockups.</div>`;
+  $('#rail').innerHTML=`<div class="brand">${logo()}</div>${items}<div style="flex:1"></div><div class="notice">Phase 4 · Live accounts, feed, stories, follows &amp; DMs · Studio saves to your account. Describe-a-song AI is still coming soon.</div>`;
 }
 const logo=()=>`<div class="logo"><div class="mark">I AM</div><div class="t wm gt">MILITIA STUDIO<small>MELITIA MARIE PRODUCTIONS</small></div></div>`;
+window.MSUI={art:(...a)=>art(...a),cover:(...a)=>cover(...a),avatar:(...a)=>avatar(...a),wave:(...a)=>wave(...a),ic:(...a)=>ic(...a),logo:()=>logo(),toast:t=>toast(t)};
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)}
 
 /* ---------- screens ---------- */
 const S={};
-S.home=()=>`
-<div class="wrap screen">
-  <div class="hdr">${logo()}<div class="row"><button class="ibtn" data-toast="Search coming soon">${ic('search')}</button><button class="ibtn" data-toast="3 new notifications">${ic('bell')}<span class="dot"></span></button></div></div>
-  <div class="stories">${STORIES.map(([n,i,s],k)=>`<button class="story ${k>5?'seen':''}" data-toast="${k?n+'’s story':'Add to your story'}"><div class="ring">${avatar(i,s,'width:100%;height:100%;border-radius:50%;border:3px solid #0A0A0A')}${k?'':'<span class="add">+</span>'}</div>${n}</button>`).join('')}</div>
-  <div class="chips" style="margin-bottom:14px"><span class="chip on">For You</span><span class="chip">Following</span><span class="chip">818 Local</span><span class="chip">Collabs</span><span class="chip">New Beats</span></div>
-  <div class="feed">${POSTS.map((p,k)=>`
-    <article class="post" data-post="${k}">${art(p.seed,p.st)}<div class="shade"></div>
-      <div class="top"><span class="badge">${k%3===0?'🔥 Trending':k%3===1?'Beat':'New Drop'}</span><button class="ibtn" style="width:34px;height:34px;background:rgba(0,0,0,.35)" aria-label="more">${ic('more')}</button></div>
-      <button class="play" data-play="${k}" aria-label="Play">${playIco}</button>
-      <div class="meta">
-        <div class="who">${avatar(p.i,k)}${p.a}<span class="follow">Follow</span></div>
-        <h3 class="gt">${p.t}</h3><p class="cap">${p.cap}</p>
-        ${wave(46,p.seed,'dim')}
-        <div class="snd">${ic('music').replace('<svg','<svg style="width:14px;height:14px;stroke:#F4C430;fill:none;stroke-width:2"')} ${p.snd}</div>
-      </div>
-      <div class="acts">
-        <button class="act" data-like>${'<span class="c">'+ic('heart')+'</span>'}${p.l}</button>
-        <button class="act" data-toast="Comments open in Phase 2"><span class="c">${ic('chat')}</span>${p.c}</button>
-        <button class="act" data-share="${p.t}"><span class="c">${ic('share')}</span>${p.s}</button>
-        <button class="act" data-toast="Saved to your sounds"><span class="c">${ic('bookmark')}</span>Save</button>
-      </div>
-    </article>`).join('')}</div>
-  <p class="proto">MILITIA STUDIO · PHASE 1 VISUAL PROTOTYPE</p>
-</div>`;
-
-S.discover=()=>`
-<div class="wrap screen">
-  <div class="hdr"><h1 class="wm gt">DISCOVER</h1><button class="ibtn" data-toast="Filters coming soon">${ic('sliders')}</button></div>
-  <label class="search">${ic('search')}<input placeholder="Search sounds, beats, artists, collabs…"></label>
-  <div class="chips" style="margin-top:12px"><span class="chip on">Trending</span><span class="chip">Hip-Hop</span><span class="chip">Drill</span><span class="chip">Oldies Soul</span><span class="chip">Cumbia Trap</span><span class="chip">R&amp;B</span><span class="chip">Lo-Fi</span></div>
-  <div class="hero" style="margin-top:16px">${art(50,1)}<div class="hshade"></div><span class="badge" style="align-self:flex-start">Featured Artist</span><h2 class="gt">MELITIA MARIE</h2><div class="mut" style="font-size:13px;margin-bottom:12px">Chicana · 818 · OVERLORDZ — new single “Grand Ronde Gold”</div><div><a href="#profile" class="btn gold">Listen now</a></div></div>
-  <div class="two">
-    <div><div class="sec"><h2>🔥 Trending Sounds</h2><a href="#discover">See all</a></div>
-      <div class="grid">${SOUNDS.map(([t,a,b,s,st])=>`<button class="tile" style="text-align:left" data-toast="Previewing “${t}”">${cover(s,'',st)}<div class="nm">${t}</div><div class="by">${a} · ${b}</div></button>`).join('')}</div></div>
-    <div><div class="sec"><h2>Top 5 · This Week</h2><a href="#discover">Charts</a></div>
-      <div class="chart card" style="padding:6px">${CHART.map(([t,a,s],k)=>`<div class="crow"><span class="n ${k<3?'gt':'mut'}">${k+1}</span>${cover(s)}<div class="i"><b>${t}</b><span>${a}</span></div><button class="mini" data-toast="Previewing “${t}”">${playIco}</button></div>`).join('')}</div>
-      <div class="sec"><h2>Rising Producers</h2></div>
-      <div class="hs">${STORIES.slice(1,8).map(([n,i,s])=>`<div style="text-align:center;flex:none;width:76px;font-size:12px">${avatar(i,s,'width:64px;height:64px;border-radius:50%;margin:0 auto 6px;border:2px solid #D4AF37')}${n}</div>`).join('')}</div>
-    </div>
-  </div>
-</div>`;
+S.home=()=>window.Social.homeHTML();
+S.discover=()=>window.Social.discoverHTML();
 
 const TOOLS=[
   ['New Project','Multitrack DAW','file','#studio/new',1],['AI Beat Generator','From your sounds','beat','#ai/mine',1],['AI Song','Suno-style vocals','spark','#ai/song',1],
@@ -158,8 +95,8 @@ S.create=()=>`
 <div class="wrap screen">
   <div class="hdr"><div><h1 class="wm gt">CREATE</h1><div class="mut" style="font-size:13px;margin-top:4px">What are we making today, Melitia?</div></div><button class="ibtn" data-toast="Templates coming soon">${ic('more')}</button></div>
   <div class="tools">${TOOLS.map(([n,d,i,h,f])=>`<a class="tool card ${f?'feat':''}" ${h?`href="${h}"`:`data-toast="${n} — UI coming in Phase 2"`}>${n==='AI Song'?'<span class="badge">SOON</span>':n==='Melitia Master'?'<span class="badge new">PRO</span>':n==='Beat from My Sounds'||n==='AI Beat Generator'?'<span class="badge new">AI</span>':n==='My Sounds'?'<span class="badge new">NEW</span>':''}<span class="ic">${ic(i)}</span>${n}<small>${d}</small></a>`).join('')}</div>
-  <div class="sec"><h2>Recent Projects</h2><a href="#studio">Open Studio</a></div>
-  <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))">${[['Grand Ronde Gold (v3)','4 tracks · 92 BPM · edited 2h ago',7],['Healing Frequencies','6 tracks · 80 BPM · yesterday',3],['818 Cypher ft. OVERLORDZ','8 tracks · 96 BPM · Dec 2',12]].map(([t,d,s])=>`<a href="#studio" class="recent card"><div style="width:58px;flex:none">${cover(s)}</div><div style="min-width:0"><b style="font-size:14px">${t}</b><div class="mut" style="font-size:12px;margin-top:3px">${d}</div></div></a>`).join('')}</div>
+  <div class="sec"><h2>My Projects</h2><a href="#studio">Open Studio</a></div>
+  <div id="recentProj" class="grid" style="grid-template-columns:repeat(auto-fill,minmax(250px,1fr))"><div class="mut" style="font-size:13px">Saved Studio projects appear here once you log in and tap the cloud button in the Studio.</div></div>
 </div>`;
 
 S.studio=()=>window.Studio.html();
@@ -189,59 +126,22 @@ S.ai=(sub)=>{ if(!aiDescribe(sub)) return window.Vault.aiMineHTML(); const beat=
 function composerDial(){let t='';for(let i=0;i<48;i++){const a=i*7.5*Math.PI/180,r1=86,r2=i%4?80:74;t+=`<line x1="${95+r1*Math.cos(a)}" y1="${95+r1*Math.sin(a)}" x2="${95+r2*Math.cos(a)}" y2="${95+r2*Math.sin(a)}" stroke="${i<34?'#F4C430':'#333'}" stroke-width="2" stroke-linecap="round"/>`}
  return `<svg viewBox="0 0 190 190"><circle cx="95" cy="95" r="66" fill="#121212" stroke="#2a2a2a"/><circle cx="95" cy="95" r="58" fill="none" stroke="url(#gold)" stroke-width="3" stroke-dasharray="250 400" transform="rotate(-90 95 95)" style="filter:drop-shadow(0 0 6px #F4C430)"/>${t}<text x="95" y="88" text-anchor="middle" font-family="Unbounded" font-weight="900" font-size="22" fill="url(#gold)">AI</text><text x="95" y="108" text-anchor="middle" font-size="9" letter-spacing="2" fill="#9A968C">COMPOSER</text></svg>`}
 
-S.messages=(sub)=>{const t=THREADS.find(x=>x.id===sub);return `
-<div class="wrap screen">
-  <div class="hdr"><h1 class="wm gt">IM</h1><button class="ibtn" data-toast="New message">${ic('plus')}</button></div>
-  <div class="msgs">
-    <div ${t?'class="hide-sm"':''}>
-      <a href="https://melitiamarie.netlify.app/" target="_blank" rel="noopener" class="card imlink" style="margin-bottom:12px"><span class="mmbtn" style="padding:10px">${ic('link')}</span><div style="flex:1"><b class="gt wm" style="font-size:13px">I AM APP LINK</b><div class="mut" style="font-size:12px;margin-top:3px">Opens your I AM app · releases &amp; NFTs</div></div><span class="badge">Live</span></a>
-      <label class="search" style="margin-bottom:8px">${ic('search')}<input placeholder="Search messages"></label>
-      ${THREADS.map(x=>`<a href="#chat/${x.id}" class="thread ${t&&t.id===x.id?'on':''}">${avatar(x.i,x.s)}<div class="i"><b>${x.n}<small>${x.tm}</small></b><p>${x.m}</p></div>${x.u?`<span class="unread">${x.u}</span>`:''}</a>`).join('')}
-    </div>
-    ${t?convo(t):`<div class="card convo hide-sm" style="display:grid;place-items:center;text-align:center;padding:30px"><div><div class="mmbtn" style="width:64px;height:64px;justify-content:center;border-radius:20px;margin:0 auto 14px">${ic('msg')}</div><b class="wm gt">YOUR IM INBOX</b><p class="mut" style="font-size:13px">Pick a conversation to share tracks, stems &amp; collab invites.</p></div></div>`}
-  </div>
-</div>`};
-function convo(t){return `<div class="card convo">
-  <div class="head"><a href="#messages" class="ibtn" style="width:34px;height:34px">${ic('back')}</a>${avatar(t.i,t.s,'width:42px;height:42px;border-radius:50%')}<div style="flex:1"><b>${t.n}</b><div style="font-size:11px;color:#7fd67f">● online</div></div><button class="ibtn" data-toast="Collab session invite sent (demo)">${ic('collab')}</button></div>
-  <div class="bubbles">
-    <div class="bub">yo Melitia that new hook is crazy 🔥🔥</div>
-    <div class="bub">can you send the stems? wanna lay a verse tonight</div>
-    <div class="bub me">Bet 🙌 just mastered it in Melitia Master — sending now</div>
-    <div class="bub me trk"><div>${cover(7)}</div><div><b style="font-size:13px">Grand Ronde Gold</b><div style="font-size:11px;opacity:.75">Stems · 4 tracks · 92 BPM</div></div></div>
-    <div class="bub">🙏 pulling it into Militia Studio rn</div>
-    <div class="bub">collab invite incoming — 818 cypher vol. 2 👑</div>
-  </div>
-  <form class="compose" onsubmit="return false"><button type="button" class="ibtn" data-toast="Attach a track">${ic('music')}</button><input placeholder="Message…" id="msgin"><button class="mmbtn" style="padding:11px" data-send>${ic('send')}</button></form>
-</div>`}
+S.messages=(sub)=>window.Social.imHTML(sub);
 S.chat=S.messages;
-
-S.profile=()=>`
-<div class="wrap screen" style="max-width:980px">
-  <div class="pcover">${art(55,2)}<div style="position:absolute;top:14px;right:14px" class="row"><button class="ibtn" style="background:rgba(0,0,0,.4)" data-share="Melitia Marie">${ic('share')}</button><button class="ibtn" style="background:rgba(0,0,0,.4)" data-toast="Settings">${ic('more')}</button></div><div class="wm gt" style="position:absolute;left:18px;top:16px;font-size:30px;opacity:.9">I AM</div></div>
-  <div class="phead"><div class="pav">${avatar('MM',0,'background:#111;color:#F4C430')}</div>
-    <h1 class="gt">Melitia Marie <svg class="verified" viewBox="0 0 24 24"><path fill="url(#gold)" d="M12 2l2.4 2.2 3.2-.4.9 3.1 2.8 1.6-1 3.1 1 3.1-2.8 1.6-.9 3.1-3.2-.4L12 22l-2.4-2.2-3.2.4-.9-3.1-2.8-1.6 1-3.1-1-3.1 2.8-1.6.9-3.1 3.2.4z"/><path d="M8 12l3 3 5-6" stroke="#0A0A0A" stroke-width="2.2" fill="none"/></svg></h1>
-    <div class="mut" style="font-size:13px">${ME.handle} · Rapper · Singer · Producer</div>
-    <p style="font-size:14px;max-width:520px;color:#ddd;margin:10px 0 0">Chicana &amp; Native (Grand Ronde) from the 818. OVERLORDZ. Music is how I heal. 👑 Melitia Marie Productions / I AM</p>
-    <div class="stats">${[['48.2K','FOLLOWERS'],['1,204','FOLLOWING'],['36','TRACKS'],['2.1M','PLAYS']].map(([b,s])=>`<div class="stat card"><b class="gt">${b}</b><span>${s}</span></div>`).join('')}</div>
-    <div class="row"><button class="btn gold" data-toast="Edit profile — Phase 2">Edit Profile</button><a href="#studio" class="btn ghost">${ic('studio').replace('<svg','<svg style="width:18px;height:18px;stroke:#F4C430;fill:none;stroke-width:2"')} Open Studio</a></div>
-  </div>
-  <div class="tabsline"><button class="on">Releases</button><button data-toast="Beats tab — Phase 2">Beats</button><button data-toast="Collabs tab — Phase 2">Collabs</button><button data-toast="NFTs via I AM app — Phase 2">NFTs</button></div>
-  <div class="grid" style="grid-template-columns:repeat(3,1fr)">${RELEASES.map(([t,s,st])=>`<button class="tile" style="text-align:left" data-toast="Playing “${t}” (preview)">${cover(s,t.toUpperCase(),st)}</button>`).join('')}</div>
-  <p class="proto">MILITIA STUDIO · BY MELITIA MARIE PRODUCTIONS / I AM</p>
-</div>`;
+S.profile=(sub)=>window.Social.profileHTML(sub);
 
 /* ---------- router ---------- */
 let anim=null;
 function route(){
-  stopFeed();
   const [r,sub]=(location.hash.slice(1)||'home').split('/');
   const fn=S[r]||S.home;
   if(r!=='studio') window.Studio.unmount();
-  window.Vault.unmount();
+  window.Vault.unmount(); window.Social.unmount();
   view.innerHTML=r==='studio'?'':fn(sub);
   view.scrollTop=0; renderNav();
   if(r==='studio') window.Studio.mount(sub); else window.Studio.unmount();
   if(r==='sounds') window.Vault.mount('sounds');
+  if(['home','discover','profile','messages','chat','create'].includes(r)) window.Social.mount(r==='chat'?'chat':r, sub); else window.Social.mount(null);
   if(r==='ai' && !aiDescribe(sub)) window.Vault.mount('ai');
   if(r==='ai' && location.hash.endsWith('/demo')){ const g=$('[data-gen]'); if(g) setTimeout(()=>generate(g),300); }
   bindKnobs(view);
@@ -256,23 +156,11 @@ document.addEventListener('click',e=>{
   if(t.dataset.toast!==undefined) toast(t.dataset.toast);
   if(t.hasAttribute('data-like')){t.classList.toggle('on'); if(t.classList.contains('on')) toast('Liked ♥');}
   if(t.dataset.share){ if(navigator.share) navigator.share({title:t.dataset.share,text:t.dataset.share+' — on Militia Studio',url:location.href}).catch(()=>{}); else toast('Share link copied'); }
-  if(t.dataset.play!==undefined) toggleFeed(+t.dataset.play);
   if(t.hasAttribute('data-tg')) t.classList.toggle('on');
   if(t.closest('.chips[data-multi]')) t.classList.toggle('on');
   if(t.dataset.gen) generate(t);
   if(t.hasAttribute('data-send')) { const i=$('#msgin'); if(i&&i.value.trim()){ const b=document.createElement('div'); b.className='bub me'; b.textContent=i.value; $('.bubbles').appendChild(b); i.value=''; b.scrollIntoView({behavior:'smooth'}); } }
 });
-
-/* feed fake playback */
-let feedT=null,feedIdx=-1;
-function toggleFeed(k){
-  const post=$(`[data-post="${k}"]`); const was=post.classList.contains('playing'); stopFeed();
-  if(was) return; feedIdx=k; post.classList.add('playing'); $('.play',post).innerHTML=pauseIco;
-  const bars=$$('.wave b',post); let i=0;
-  feedT=setInterval(()=>{ bars.forEach((b,j)=>b.classList.toggle('p',j<=i)); i=(i+1)%bars.length; },140);
-  toast('Preview playing (visual only)');
-}
-function stopFeed(){ clearInterval(feedT); feedT=null; $$('.post.playing').forEach(p=>{p.classList.remove('playing'); $('.play',p).innerHTML=playIco; $$('.wave b',p).forEach(b=>b.classList.remove('p'));}); }
 
 /* draggable knobs & faders */
 function bindKnobs(root){
@@ -307,6 +195,8 @@ function generate(btn){
 /* particles */
 (function(){const p=$('#particles');if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;for(let i=0;i<22;i++){const d=document.createElement('i');d.style.left=Math.random()*100+'%';d.style.animationDuration=(14+Math.random()*18)+'s';d.style.animationDelay=(-Math.random()*30)+'s';d.style.transform=`scale(${.5+Math.random()})`;p.appendChild(d)}})();
 
+window.addEventListener('ms-auth',()=>renderNav());
 route();
+window.Social.init().then(()=>{ const r=(location.hash.slice(1)||'home').split('/')[0]; if(['home','discover','profile','messages','chat'].includes(r)) route(); });
 if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();

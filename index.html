@@ -34,10 +34,17 @@
 </div>
 <div id="sheet" class="sheet" hidden></div>
 <div id="toast" class="toast"></div>
+<script>
+/* Live app (Netlify: functions + Blobs). Leave empty until the Netlify site exists; when set, the
+   GitHub Pages copy forwards visitors there so accounts/feed/DMs work (they need the backend). */
+window.MS_LIVE_URL = '';
+if (window.MS_LIVE_URL && /\.github\.io$/.test(location.hostname)) location.replace(window.MS_LIVE_URL + '/' + location.hash);
+</script>
 <script src="mm-engine.js"></script>
 <script src="studio.js"></script>
 <script src="vault-dsp.js"></script>
 <script src="vault.js"></script>
+<script src="social.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

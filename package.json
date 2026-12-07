@@ -1,0 +1,9 @@
+{
+  "name": "militia-studio",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Militia Studio — static PWA + Netlify Functions/Blobs backend",
+  "scripts": { "build": "node scripts/build.mjs" },
+  "dependencies": { "@netlify/blobs": "^10.0.0" }
+}
