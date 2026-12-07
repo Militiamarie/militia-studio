@@ -232,7 +232,7 @@ async function composeGo(btn) {
 /* ---------------- stories ---------------- */
 function storiesHTML() {
   const mine = ST.stories.find(g => g.isMe), others = ST.stories.filter(g => !g.isMe);
-  const me = A.me ? `<div class="story ${mine && mine.allSeen ? 'seen' : ''}"><button class="ring" data-x="${mine ? 'viewstory' : 'addstory'}" data-k="${A.me ? esc(A.me.username) : ''}" aria-label="Your story">${av(A.me, 'width:100%;height:100%;border-radius:50%;border:3px solid #0A0A0A')}</button><button class="add" data-x="addstory" aria-label="Add to your story">+</button>Your story</div>` : '';
+  const me = A.me ? `<div class="story ${mine && mine.allSeen ? 'seen' : ''}"><div class="ringwrap"><button class="ring" data-x="${mine ? 'viewstory' : 'addstory'}" data-k="${A.me ? esc(A.me.username) : ''}" aria-label="Your story">${av(A.me, 'width:100%;height:100%;border-radius:50%;border:3px solid #0A0A0A')}</button><button class="add" data-x="addstory" aria-label="Add to your story">+</button></div>Your story</div>` : '';
   return me + others.map(g => `<button class="story ${g.allSeen ? 'seen' : ''}" data-x="viewstory" data-k="${esc(g.user.username)}"><div class="ring">${av(g.user, 'width:100%;height:100%;border-radius:50%;border:3px solid #0A0A0A')}</div>${esc(g.user.displayName.split(' ')[0])}</button>`).join('')
     + (!ST.stories.length && !A.me ? `<div class="mut" style="font-size:12px;padding:20px 6px">Stories from artists show up here for 24 hours.</div>` : '');
 }
